@@ -1,0 +1,165 @@
+[project]
+name = "orders"
+version = "0.1.0"
+description = "Demo service used by the python-service skill"
+requires-python = ">=3.14,<3.15"
+dependencies = [
+    "aiosqlite~=0.22.1",
+    "alembic>=1.18,<2",
+    "asyncpg~=0.32.0",
+    "fastapi-typed-errors~=1.0.1",
+    "fastapi[standard]~=0.169.0",
+    "faststream[nats]~=0.7.9",
+    "pydantic~=2.14.4",
+    "pydantic-settings~=2.16.4",
+    "pyyaml>=6.0",
+    "sqlalchemy[asyncio]~=2.1.10",
+    "typer~=0.30.1",
+    "uvicorn~=0.58.0",
+]
+
+[dependency-groups]
+dev = [
+    { include-group = "test" },
+    "import-linter~=2.18",
+    "pre-commit~=4.7.0",
+    "ruff~=0.17.8",
+    "ty~=1.5.0",
+]
+test = [
+    "pytest~=9.2.0",
+    "pytest-asyncio~=1.5.0",
+    "pytest-cov~=7.1.0",
+    "pytest-xdist~=3.7",
+]
+
+[build-system]
+requires = ["uv_build>=0.14.0,<0.15"]
+build-backend = "uv_build"
+
+[project.scripts]
+orders = "orders.entrypoints.typer:main"
+
+[tool.uv]
+package = true
+
+[tool.uv.build-backend]
+# Tests and the test-only collector are development inputs: they stay in the repository (and the
+# sdist, so a release can be tested), but never ship in the wheel.
+wheel-exclude = ["**/*.test.py", "src/orders/pytest_plugin"]
+
+[tool.ruff]
+target-version = "py314"
+line-length = 120
+fix = true
+preview = true
+respect-gitignore = true
+
+[tool.ruff.format]
+quote-style = "double"
+
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = [
+    "AIR", "D", "DOC", "DJ", "NPY", "PD",
+    "any-type",
+    "missing-trailing-comma",
+    "string-literal-in-exception",  # detail is passed explicitly at the raise site — the intended pattern
+    "f-string-in-exception",  # same: a formatted detail is fine at the raise site
+    "raise-exception-with-message",  # same as above
+    "ambiguous-unicode-character-string",
+    "ambiguous-unicode-character-docstring",
+    "ambiguous-unicode-character-comment",
+    "CPY",
+    "TC",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"*.test.py" = [
+    "ANN", "PT", "assert",
+    "invalid-module-name",       # the dotted `<module>.test.py` name is the skill's convention
+
+    "unused-function-parameter",
+    "import-private-name", "private-member-access",
+    "magic-value-comparison",
+    "unused-async",              # async stubs that record a call and return
+    "unused-self",               # tiny fake engines/clients in tests
+    "hardcoded-password-string", "hardcoded-password-argument", "hardcoded-password-parameter-default",
+    "import-outside-top-level",
+]
+
+"src/orders/pytest_plugin/*.py" = ["import-private-name", "invalid-module-name"]  # reads pytest internals
+"src/orders/entrypoints/*.py" = ["boolean-positional-parameter-default"]  # Typer options
+
+[tool.ty.environment]
+python-version = "3.14"
+
+[tool.ty.src]
+include = ["src"]
+exclude = ["**/*.test.py", "conftest.py", "src/orders/pytest_plugin", "src/orders/modules/database/migrations"]
+
+[tool.pytest.ini_options]
+python_files = ["*.test.py"]
+testpaths = ["src"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "--cov --cov-report=term-missing -n auto"
+
+[tool.coverage.run]
+branch = true
+concurrency = ["thread", "greenlet"]
+source = ["orders"]
+omit = [
+    "*/test_*.py",
+    "*/**/*.test.py",
+    "*/pytest_plugin/*",                   # test infrastructure, exercised by running the suite
+    "*/modules/database/migrations/*",     # excluded by the skill's rule
+]
+
+[tool.coverage.report]
+show_missing = true
+fail_under = 100
+
+[tool.importlinter]
+root_package = "orders"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Domain is independent of internal layers"
+type = "forbidden"
+source_modules = ["orders.domain"]
+forbidden_modules = ["orders.modules", "orders.services", "orders.infra", "orders.dependencies", "orders.entrypoints"]
+
+[[tool.importlinter.contracts]]
+name = "Services never depend on providers or entrypoints"
+type = "forbidden"
+source_modules = ["orders.services"]
+forbidden_modules = ["orders.infra", "orders.entrypoints"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "Dependencies provide resources, never run scenarios"
+type = "forbidden"
+source_modules = ["orders.dependencies"]
+forbidden_modules = ["orders.services", "orders.infra", "orders.entrypoints"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "Modules are technical adapters"
+type = "forbidden"
+source_modules = ["orders.modules"]
+forbidden_modules = ["orders.services", "orders.infra", "orders.dependencies", "orders.entrypoints"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "Migrations: revisions are frozen in time"
+type = "forbidden"
+source_modules = ["orders.modules.database.migrations.versions"]
+forbidden_modules = ["orders.services", "orders.infra", "orders.entrypoints", "orders.dependencies", "orders.modules.database.models"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "Migrations env reads metadata, not scenarios"
+type = "forbidden"
+source_modules = ["orders.modules.database.migrations.env"]
+forbidden_modules = ["orders.services", "orders.infra", "orders.entrypoints", "orders.dependencies"]

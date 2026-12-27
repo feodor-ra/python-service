@@ -1,0 +1,17 @@
+# Packaged defaults. Placeholders show what a value looks like; they are NOT secrets.
+api:
+  host: 127.0.0.1
+  port: 8000
+  trustedProxies: null
+database:
+  enable: true
+  type: postgres
+  host: <database-host>
+  port: 5432
+  user: <database-user>
+  password: <database-password>
+  name: <database-name>
+nats:
+  enable: false
+logLevel: info
+readinessTimeoutSeconds: 2.0

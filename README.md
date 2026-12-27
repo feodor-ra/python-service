@@ -1,0 +1,20 @@
+# python-service
+
+Скилл для создания, развития и ревью Python-сервисов: HTTP API на FastAPI, обработчики сообщений на FastStream и отдельный провайдер transactional outbox. Скилл описывает архитектуру и критерии проверки, а не генерирует одинаковый набор файлов для всех проектов.
+
+## Подключение
+
+Клонируйте приватный репозиторий с учётной записью, у которой есть доступ, и подключите каталог `skills/python-service` как Agent Skill. Например, для Freehand:
+
+```bash
+git clone git@github.com:feodor-ra/python-service.git
+ln -s "$PWD/python-service/skills/python-service" "$HOME/.freehand/skills/python-service"
+```
+
+Вызов: `/python-service`. Начните с [SKILL.md](skills/python-service/SKILL.md). Поддерживающие материалы хранятся рядом и нужны при установке.
+
+Примеры в справочниках показывают отдельные решения, а не являются готовым приложением. `skills/python-service/assets/` содержит переносимый сборщик тестов и базовую конфигурацию инструментов.
+
+## Эталонный сервис
+
+Каталог `demo/` — полный эталонный сервис `orders` (FastAPI + FastStream + Alembic), сверяемый с правилами скилла: 74 теста, 100% покрытия строк и ветвей production-кода, зелёные Ruff/`ty`/Import Linter, проверенные wheel и Docker-образ. Используй его как живой пример размещений и тестов; его ограничения описаны в `demo/AGENTS.md` (Core NATS, нет outbox-раннера).

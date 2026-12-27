@@ -1,0 +1,10 @@
+.venv/
+dist/
+.coverage
+*.db
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.import_linter_cache/
+demo/configure.yaml

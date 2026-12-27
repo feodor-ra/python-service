@@ -1,0 +1,116 @@
+"""Entry points are tested through Typer's runner with the process-launching calls substituted:
+the contract under test is 'validate the configuration BEFORE opening anything, then launch'."""
+
+from pathlib import Path
+
+import pytest
+from typer.testing import CliRunner, Result
+
+from orders.entrypoints import fastapi as serve_module
+from orders.entrypoints import faststream as consume_module
+from orders.entrypoints import migrate as migrate_module
+from orders.entrypoints.typer import app
+from orders.modules.settings import Disabled
+
+runner = CliRunner()
+
+
+def _invoke(args: list[str]) -> Result:
+    from orders.entrypoints import fastapi, faststream, migrate  # ruff: ignore[unused-import]  # registers the commands, as `main` does
+
+    result: Result = runner.invoke(app, args)
+    return result
+
+
+def test_help_lists_every_subcommand() -> None:
+    result = _invoke(["--help"])
+    assert result.exit_code == 0
+    for name in ("serve", "consume", "migrate"):
+        assert name in result.output
+
+
+def test_serve_refuses_a_disabled_database_before_launching(
+    monkeypatch: pytest.MonkeyPatch, override_settings, make_settings, database_section
+) -> None:
+    launched: list[object] = []
+    monkeypatch.setattr(serve_module, "run", lambda *_args, **k: launched.append(k))
+    override_settings(make_settings(database=database_section("disabled")))
+    result = _invoke(["serve"])
+    assert result.exit_code != 0
+    assert "database.enable=true" in str(result.exception)
+    assert launched == []
+
+
+def test_serve_launches_uvicorn_with_settings(
+    monkeypatch: pytest.MonkeyPatch, override_settings, make_settings, database_section
+) -> None:
+    launched: list[dict[str, object]] = []
+    monkeypatch.setattr(serve_module, "run", lambda *_args, **k: launched.append(k))
+    override_settings(make_settings(database=database_section("postgres")))
+    result = _invoke(["serve"])
+    assert result.exit_code == 0, result.output
+    assert launched[0]["host"] == "127.0.0.1" and launched[0]["port"] == 8000
+    assert launched[0]["lifespan"] == "on"
+
+
+def test_consume_lists_every_disabled_integration(
+    monkeypatch: pytest.MonkeyPatch, override_settings, make_settings, database_section
+) -> None:
+    launched: list[object] = []
+    monkeypatch.setattr(consume_module, "run", lambda *_args, **k: launched.append(k))
+    override_settings(make_settings(database=database_section("disabled"), nats={"enable": False}))
+    result = _invoke(["consume"])
+    assert result.exit_code != 0
+    assert "database, nats" in str(result.exception)
+    assert launched == []
+
+
+def test_migrate_refuses_a_disabled_database(
+    monkeypatch: pytest.MonkeyPatch, override_settings, make_settings, database_section
+) -> None:
+    calls: list[str] = []
+    monkeypatch.setattr(migrate_module.command, "upgrade", lambda *_args, **_kwargs: calls.append("upgrade"))
+    override_settings(make_settings(database=database_section("disabled")))
+    result = _invoke(["migrate"])
+    assert result.exit_code != 0
+    assert calls == []
+
+
+def test_migrate_runs_upgrade_and_downgrade(
+    monkeypatch: pytest.MonkeyPatch, override_settings, make_settings, database_section
+) -> None:
+    calls: list[tuple[str, str]] = []
+    monkeypatch.setattr(migrate_module.command, "upgrade", lambda _cfg, rev: calls.append(("upgrade", rev)))
+    monkeypatch.setattr(migrate_module.command, "downgrade", lambda _cfg, rev: calls.append(("downgrade", rev)))
+    override_settings(make_settings(database=database_section("postgres")))
+    assert _invoke(["migrate"]).exit_code == 0  # type: ignore[attr-defined]
+    assert _invoke(["migrate", "--downgrade"]).exit_code == 0  # type: ignore[attr-defined]
+    assert calls == [("upgrade", "head"), ("downgrade", "base")]
+
+
+def test_alembic_config_points_into_the_package() -> None:
+    location = Path(migrate_module.alembic_config().get_main_option("script_location", ""))
+    assert location.is_dir() and (location / "env.py").is_file()
+
+
+def test_disabled_is_the_single_off_branch() -> None:
+    assert Disabled().enable is False
+
+
+def test_main_registers_every_command_and_runs(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`main()` is the console-script target: it imports the command modules, then runs Typer."""
+    from orders.entrypoints import typer as typer_module
+
+    ran: list[str] = []
+    monkeypatch.setattr(typer_module, "app", lambda: ran.append("app"))  # the module-level name `main` uses
+    typer_module.main()
+    assert ran == ["app"]
+
+
+def test_consume_launches_uvicorn_with_settings(monkeypatch, override_settings, make_settings):
+    launched = []
+    monkeypatch.setattr(consume_module, "run", lambda *_args, **kwargs: launched.append(kwargs))
+    override_settings(make_settings())
+    result = _invoke(["consume"])
+    assert result.exit_code == 0, result.exception
+    assert launched[0]["lifespan"] == "on"

@@ -1,0 +1,27 @@
+name: Quality checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: '0.14.0'
+      - uses: extractions/setup-just@v3
+      - run: uv python install 3.14
+      - run: just sync lint test build
+      - name: Verify the installed wheel outside the checkout
+        run: |
+          export UV_PYTHON=3.14
+          wheel=$(realpath dist/*.whl)
+          tmp=$(mktemp -d)
+          cd "$tmp"
+          uv venv --python 3.14
+          uv pip install "$wheel"
+          .venv/bin/orders --help

@@ -1,0 +1,41 @@
+"""The REAL consumer lifespan, entered directly with a fake app (no broker involved): it publishes
+the settings and the session factory into the app context and withdraws them on shutdown."""
+
+import pytest
+from faststream.context import ContextRepo
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import async_sessionmaker
+
+from orders.dependencies.faststream import consumer_lifespan
+from orders.domain.errors.configuration import DatabaseDisabledError
+from orders.modules.settings import Settings
+
+
+class FakeApp:
+    """The only things the lifespan needs from the application: a context and its brokers."""
+
+    def __init__(self) -> None:
+        self.context = ContextRepo()
+        self.brokers = [object()]
+
+
+async def test_lifespan_publishes_resources_and_withdraws_them(override_settings, make_settings) -> None:
+    override_settings(make_settings())
+    app = FakeApp()
+    async with consumer_lifespan(app.context, app.brokers[0]):
+        assert isinstance(app.context.get("settings"), Settings)
+        factory = app.context.get("session_factory")
+        assert isinstance(factory, async_sessionmaker)
+        async with factory() as session:
+            assert (await session.execute(text("SELECT 1"))).scalar_one() == 1
+        assert app.context.get("broker") is app.brokers[0]
+    assert app.context.get("session_factory") is None and app.context.get("settings") is None
+
+
+async def test_lifespan_refuses_a_disabled_database(override_settings, make_settings, database_section) -> None:
+    override_settings(make_settings(database=database_section("disabled")))
+    app = FakeApp()
+    with pytest.raises(DatabaseDisabledError):
+        async with consumer_lifespan(app.context, app.brokers[0]):
+            pass
+    assert app.context.get("settings") is None
