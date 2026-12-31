@@ -31,7 +31,8 @@ async def test_lifespan_publishes_resources_and_withdraws_them(override_settings
         async with factory() as session:
             assert (await session.execute(text("SELECT 1"))).scalar_one() == 1
         assert app.context.get("broker") is app.brokers[0]
-    assert app.context.get("session_factory") is None and app.context.get("settings") is None
+        assert app.context.get("ready") is True  # readiness is published together with the resources
+    assert all(app.context.get(key) is None for key in ("session_factory", "settings", "broker", "ready"))
 
 
 async def test_lifespan_refuses_a_disabled_database(override_settings, make_settings, database_section) -> None:

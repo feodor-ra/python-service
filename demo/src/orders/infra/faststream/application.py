@@ -35,10 +35,8 @@ def build_application(settings: Settings, *, broker: NatsBroker | None = None) -
         async with consumer_lifespan(context, actual):
             yield
 
-    def mark_ready() -> None:
-        context.set_global(READY_CONTEXT_KEY, v=True)
-
     def mark_draining() -> None:
+        """Report not ready before the broker drains in-flight messages."""
         context.reset_global(READY_CONTEXT_KEY)
 
     return AsgiFastStream(
@@ -46,6 +44,5 @@ def build_application(settings: Settings, *, broker: NatsBroker | None = None) -
         asgi_routes=health_routes(),
         context=context,
         lifespan=lifespan,
-        after_startup=[mark_ready],
         on_shutdown=[mark_draining],
     ), actual
