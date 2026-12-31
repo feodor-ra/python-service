@@ -1,12 +1,31 @@
-.git
-.venv
-__pycache__
-*.pyc
-.pytest_cache
-.ruff_cache
-.import_linter_cache
-.coverage
-dist
-configuration.yaml
-.env
-*.db
+# Allowlist: everything is ignored unless explicitly reopened below. A new source directory is
+# invisible to the build until it is listed here — on purpose, so secrets and local files never
+# reach the context by accident. Order matters: the last matching line wins.
+*
+
+# Build inputs
+!pyproject.toml
+!uv.lock
+!src/
+
+# Package code, one directory per layer (add new top-level packages/directories explicitly)
+!src/orders/
+!src/orders/__init__.py
+!src/orders/dependencies/
+!src/orders/domain/
+!src/orders/entrypoints/
+!src/orders/infra/
+!src/orders/modules/
+!src/orders/services/
+!src/orders/*.py
+
+# Development image only: tests, fixtures, defaults and tooling
+!conftest.py
+!configuration.default.yaml
+!Justfile
+!pre-commit-config.yaml
+
+# Never needed inside an image, whatever was reopened above
+**/__pycache__
+**/*.pyc
+**/*.pyo

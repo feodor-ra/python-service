@@ -38,10 +38,22 @@ jobs:
         run: |
           docker build --target development -t orders:development .
           docker build --target production -t orders:production .
-      - name: Development image carries the defaults; production image does not
+      - name: Production image ships neither tests, sources, defaults nor development tooling
         run: |
-          docker run --rm --entrypoint sh orders:development -c 'test -s /app/configuration.default.yaml'
-          docker run --rm --entrypoint sh orders:production -c 'test ! -e /app/configuration.default.yaml'
-          docker run --rm orders:development --help
+          docker run --rm --entrypoint sh orders:production -c '
+            test -z "$(find /app -name "*.test.py")"
+            test ! -e /app/conftest.py
+            test ! -e /app/configuration.default.yaml
+            test ! -d /app/src
+            for tool in ruff ty pytest pre-commit lint-imports; do command -v "$tool" >/dev/null && exit 1 || true; done'
           docker run --rm orders:production --help
+      - name: Development image runs the toolchain and the tests on its own defaults
+        run: |
+          docker run --rm --entrypoint sh orders:development -c '
+            test -n "$(find /app/src -name "*.test.py")"
+            test -e /app/conftest.py && test -e /app/configuration.default.yaml
+            ruff format --check . && ruff check --no-fix . && ty check && lint-imports
+            pytest -n 2 -q'
+          docker run --rm orders:development migrate
+          docker run --rm orders:development --help
           docker compose config --quiet

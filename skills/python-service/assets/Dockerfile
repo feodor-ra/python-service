@@ -6,7 +6,8 @@ ARG PYTHON_IMAGE=python:3.14-alpine@sha256:9d944bbbe74e157fd2489f44c5217fdf29c5e
 
 FROM ${UV_IMAGE} AS uv
 
-# Build the virtualenv once; the runtime targets below only copy it.
+# ── Production venv: runtime dependencies only, the project installed from its wheel (tests are
+# excluded from the wheel, so they never enter this environment). ─────────────────────────────
 FROM ${PYTHON_IMAGE} AS builder
 COPY --from=uv /usr/local/bin/uv /usr/local/bin/uvx /usr/local/bin/
 WORKDIR /app
@@ -16,24 +17,38 @@ RUN uv sync --locked --no-dev --no-install-project
 COPY src/ src/
 RUN uv sync --locked --no-dev --no-editable
 
-# Shared runtime: curl for HEALTHCHECK, unprivileged user, no configuration baked in.
+# ── Development venv: dependency groups `dev` and `test` (ruff, ty, pytest, import-linter,
+# pre-commit) plus the project in editable mode, which points at /app/src. ─────────────────────
+FROM builder AS builder-dev
+COPY conftest.py Justfile pre-commit-config.yaml configuration.default.yaml ./
+RUN uv sync --locked
+
+# ── Shared runtime: curl for HEALTHCHECK, unprivileged user, no configuration baked in. ────────
 FROM ${PYTHON_IMAGE} AS runtime
 RUN apk add --no-cache curl
 WORKDIR /app
-COPY --from=builder /app/.venv /app/.venv
 ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1
 USER 10001:10001
 ENTRYPOINT ["orders"]
 CMD ["serve"]
 
-# Local development and CI: the versioned defaults travel with the image, so `migrate` and tests
-# run without a mounted file. Override values through env or `configuration.yaml`.
-FROM runtime AS development
-COPY --chown=10001:10001 configuration.default.yaml /app/configuration.default.yaml
-
-# Production (the default target): the defaults file is explicitly removed from the image;
-# every value comes from env, a mounted `configuration.yaml` or file secrets.
+# Production (the default target): only the venv. Tests, conftest, sources and the defaults file
+# are explicitly removed so a future `.dockerignore` change cannot leak them silently.
 FROM runtime AS production
+COPY --from=builder --chown=10001:10001 /app/.venv /app/.venv
 USER root
-RUN rm -f /app/configuration.default.yaml
+RUN find /app -name '*.test.py' -delete && rm -f /app/conftest.py /app/configuration.default.yaml
+USER 10001:10001
+
+# Local development and CI: the editable project with its tests and tooling, plus the versioned
+# defaults, so lint, tests and `migrate` run inside the container without mounted files. The
+# working directory is the user's writable HOME because the tools cache into it (ruff, ty,
+# import-linter, coverage, pre-commit); production keeps its root-owned read-only tree.
+FROM runtime AS development
+USER root
+COPY --from=builder-dev /app/.venv /app/.venv
+COPY pyproject.toml uv.lock conftest.py Justfile pre-commit-config.yaml configuration.default.yaml ./
+COPY src/ src/
+RUN chown -R 10001:10001 /app
+ENV HOME=/app
 USER 10001:10001
