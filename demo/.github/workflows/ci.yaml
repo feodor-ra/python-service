@@ -34,3 +34,14 @@ jobs:
           YAML
           .venv/bin/orders migrate
           test -s "$tmp/orders.db"
+      - name: Build both Docker targets
+        run: |
+          docker build --target development -t orders:development .
+          docker build --target production -t orders:production .
+      - name: Development image carries the defaults; production image does not
+        run: |
+          docker run --rm --entrypoint sh orders:development -c 'test -s /app/configuration.default.yaml'
+          docker run --rm --entrypoint sh orders:production -c 'test ! -e /app/configuration.default.yaml'
+          docker run --rm orders:development --help
+          docker run --rm orders:production --help
+          docker compose config --quiet
