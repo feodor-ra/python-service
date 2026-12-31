@@ -941,38 +941,38 @@ test = [
 
 [package.metadata]
 requires-dist = [
-    { name = "aiosqlite", specifier = "~=0.22.1" },
-    { name = "alembic", specifier = ">=1.18,<2" },
-    { name = "asyncpg", specifier = "~=0.32.0" },
-    { name = "fastapi", extras = ["standard"], specifier = "~=0.169.0" },
-    { name = "fastapi-typed-errors", specifier = "~=1.0.1" },
-    { name = "faststream", extras = ["nats"], specifier = "~=0.7.9" },
-    { name = "pydantic", specifier = "~=2.14.4" },
-    { name = "pydantic-settings", specifier = "~=2.16.4" },
-    { name = "pyyaml", specifier = ">=6.0" },
-    { name = "sqlalchemy", extras = ["asyncio"], specifier = "~=2.1.10" },
-    { name = "typer", specifier = "~=0.30.1" },
-    { name = "uvicorn", specifier = "~=0.58.0" },
+    { name = "aiosqlite", specifier = ">=0.22.1,<0.23.0" },
+    { name = "alembic", specifier = ">=1.18,<2.0.0" },
+    { name = "asyncpg", specifier = ">=0.32.0,<0.33.0" },
+    { name = "fastapi", extras = ["standard"], specifier = ">=0.169.0,<0.170.0" },
+    { name = "fastapi-typed-errors", specifier = ">=1.0.1,<1.1.0" },
+    { name = "faststream", extras = ["nats"], specifier = ">=0.7.9,<0.8.0" },
+    { name = "pydantic", specifier = ">=2.14.4,<2.15.0" },
+    { name = "pydantic-settings", specifier = ">=2.16.4,<2.17.0" },
+    { name = "pyyaml", specifier = ">=6.0,<7.0.0" },
+    { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.1.10,<2.2.0" },
+    { name = "typer", specifier = ">=0.30.1,<0.31.0" },
+    { name = "uvicorn", specifier = ">=0.58.0,<0.59.0" },
 ]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "import-linter", specifier = "~=2.18" },
-    { name = "pre-commit", specifier = "~=4.7.0" },
-    { name = "pytest", specifier = "~=9.2.0" },
-    { name = "pytest-asyncio", specifier = "~=1.5.0" },
-    { name = "pytest-cov", specifier = "~=7.1.0" },
-    { name = "pytest-dotted", specifier = "~=0.1.0" },
-    { name = "pytest-xdist", specifier = "~=3.7" },
-    { name = "ruff", specifier = "~=0.17.8" },
-    { name = "ty", specifier = "~=1.5.0" },
+    { name = "import-linter", specifier = ">=2.18,<3.0.0" },
+    { name = "pre-commit", specifier = ">=4.7.0,<4.8.0" },
+    { name = "pytest", specifier = ">=9.2.0,<9.3.0" },
+    { name = "pytest-asyncio", specifier = ">=1.5.0,<1.6.0" },
+    { name = "pytest-cov", specifier = ">=7.1.0,<7.2.0" },
+    { name = "pytest-dotted", specifier = ">=0.1.0,<0.2.0" },
+    { name = "pytest-xdist", specifier = ">=3.7,<4.0.0" },
+    { name = "ruff", specifier = ">=0.17.8,<0.18.0" },
+    { name = "ty", specifier = ">=1.5.0,<1.6.0" },
 ]
 test = [
-    { name = "pytest", specifier = "~=9.2.0" },
-    { name = "pytest-asyncio", specifier = "~=1.5.0" },
-    { name = "pytest-cov", specifier = "~=7.1.0" },
-    { name = "pytest-dotted", specifier = "~=0.1.0" },
-    { name = "pytest-xdist", specifier = "~=3.7" },
+    { name = "pytest", specifier = ">=9.2.0,<9.3.0" },
+    { name = "pytest-asyncio", specifier = ">=1.5.0,<1.6.0" },
+    { name = "pytest-cov", specifier = ">=7.1.0,<7.2.0" },
+    { name = "pytest-dotted", specifier = ">=0.1.0,<0.2.0" },
+    { name = "pytest-xdist", specifier = ">=3.7,<4.0.0" },
 ]
 
 [[package]]

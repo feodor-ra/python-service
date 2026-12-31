@@ -10,6 +10,7 @@
   redelivery; контракт `ack`/`reject` проверяется шпионами, а не реальным брокером.
 - При любой разработке в этом каталоге применяй skill `python-service` (`skills/python-service/SKILL.md`
   на уровень выше). Изменение правила скилла, затрагивающее эталон, сопровождай правкой здесь и
-  прогоном `just lint test build`.
+  прогоном `just lint test build`. Хуки проверяй из `demo/` командой
+  `uv run --locked pre-commit run --config pre-commit-config.yaml --all-files`.
 - Тесты лежат рядом с кодом как `<module>.test.py`, собираются `pytest-dotted`; общие
   фикстуры — в корневом `conftest.py`. Внешние сервисы не нужны.

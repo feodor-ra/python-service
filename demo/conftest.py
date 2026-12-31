@@ -15,29 +15,6 @@ from orders.modules.settings import (
 )
 
 
-def _make_settings(**overrides: Any) -> Settings:
-    """A validated configuration built from the packaged defaults' shape (no files, no env)."""
-    data: dict[str, Any] = {
-        "api": {"host": "127.0.0.1", "port": 8000},
-        "database": {"enable": True, "type": "sqlite", "path": ":memory:"},
-        "nats": {"enable": True, "url": "nats://127.0.0.1:4222"},
-        "logLevel": "info",
-        "readinessTimeoutSeconds": 2.0,
-    }
-    data.update(overrides)
-    return Settings.model_validate(data)
-
-
-def _database_section(kind: str) -> Any:
-    match kind:
-        case "disabled":
-            return {"enable": False}
-        case "postgres":
-            return PostgresDatabaseSettings(enable=True, host="db", port=5432, user="u", password="p", name="n")  # ruff: ignore[hardcoded-password-argument]
-        case _:
-            return {"enable": True, "type": "sqlite", "path": ":memory:"}
-
-
 @pytest.fixture
 async def session_factory() -> AsyncGenerator[AsyncSessionFactory]:
     """An in-memory SQLite database with the application's schema."""
@@ -61,11 +38,32 @@ def override_settings(monkeypatch: pytest.MonkeyPatch) -> Callable[[Settings], S
     return _apply
 
 
-@pytest.fixture
+@pytest.fixture(scope="session")
 def make_settings() -> Callable[..., Settings]:
+    def _make_settings(**overrides: Any) -> Settings:
+        """A validated configuration built from the packaged defaults' shape (no files, no env)."""
+        data: dict[str, Any] = {
+            "api": {"host": "127.0.0.1", "port": 8000},
+            "database": {"enable": True, "type": "sqlite", "path": ":memory:"},
+            "nats": {"enable": True, "url": "nats://127.0.0.1:4222"},
+            "logLevel": "info",
+            "readinessTimeoutSeconds": 2.0,
+        }
+        data.update(overrides)
+        return Settings.model_validate(data)
+
     return _make_settings
 
 
-@pytest.fixture
+@pytest.fixture(scope="session")
 def database_section() -> Callable[[str], Any]:
+    def _database_section(kind: str) -> Any:
+        match kind:
+            case "disabled":
+                return {"enable": False}
+            case "postgres":
+                return PostgresDatabaseSettings(enable=True, host="db", port=5432, user="u", password="p", name="n")  # ruff: ignore[hardcoded-password-argument]
+            case _:
+                return {"enable": True, "type": "sqlite", "path": ":memory:"}
+
     return _database_section

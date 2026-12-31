@@ -2,40 +2,40 @@
 name = "orders"
 version = "0.1.0"
 description = "Demo service used by the python-service skill"
-requires-python = ">=3.14,<3.15"
+requires-python = ">=3.14.0,<3.15.0"
 dependencies = [
-    "aiosqlite~=0.22.1",
-    "alembic>=1.18,<2",
-    "asyncpg~=0.32.0",
-    "fastapi-typed-errors~=1.0.1",
-    "fastapi[standard]~=0.169.0",
-    "faststream[nats]~=0.7.9",
-    "pydantic~=2.14.4",
-    "pydantic-settings~=2.16.4",
-    "pyyaml>=6.0",
-    "sqlalchemy[asyncio]~=2.1.10",
-    "typer~=0.30.1",
-    "uvicorn~=0.58.0",
+    "aiosqlite>=0.22.1,<0.23.0",
+    "alembic>=1.18,<2.0.0",
+    "asyncpg>=0.32.0,<0.33.0",
+    "fastapi-typed-errors>=1.0.1,<1.1.0",
+    "fastapi[standard]>=0.169.0,<0.170.0",
+    "faststream[nats]>=0.7.9,<0.8.0",
+    "pydantic>=2.14.4,<2.15.0",
+    "pydantic-settings>=2.16.4,<2.17.0",
+    "pyyaml>=6.0,<7.0.0",
+    "sqlalchemy[asyncio]>=2.1.10,<2.2.0",
+    "typer>=0.30.1,<0.31.0",
+    "uvicorn>=0.58.0,<0.59.0",
 ]
 
 [dependency-groups]
 dev = [
     { include-group = "test" },
-    "import-linter~=2.18",
-    "pre-commit~=4.7.0",
-    "ruff~=0.17.8",
-    "ty~=1.5.0",
+    "import-linter>=2.18,<3.0.0",
+    "pre-commit>=4.7.0,<4.8.0",
+    "ruff>=0.17.8,<0.18.0",
+    "ty>=1.5.0,<1.6.0",
 ]
 test = [
-    "pytest~=9.2.0",
-    "pytest-asyncio~=1.5.0",
-    "pytest-cov~=7.1.0",
-    "pytest-dotted~=0.1.0",
-    "pytest-xdist~=3.7",
+    "pytest>=9.2.0,<9.3.0",
+    "pytest-asyncio>=1.5.0,<1.6.0",
+    "pytest-cov>=7.1.0,<7.2.0",
+    "pytest-dotted>=0.1.0,<0.2.0",
+    "pytest-xdist>=3.7,<4.0.0",
 ]
 
 [build-system]
-requires = ["uv_build>=0.14.0,<0.15"]
+requires = ["uv_build>=0.14.0,<0.15.0"]
 build-backend = "uv_build"
 
 [project.scripts]
