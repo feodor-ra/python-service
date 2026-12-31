@@ -3,6 +3,7 @@ the settings and the session factory into the app context and withdraws them on 
 
 import pytest
 from faststream.context import ContextRepo
+from faststream.nats import NatsBroker
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
@@ -12,11 +13,12 @@ from orders.modules.settings import Settings
 
 
 class FakeApp:
-    """The only things the lifespan needs from the application: a context and its brokers."""
+    """The only things the lifespan needs from the application: a context and its brokers. The
+    broker is real but never started; the lifespan only publishes it into the context."""
 
     def __init__(self) -> None:
         self.context = ContextRepo()
-        self.brokers = [object()]
+        self.brokers: list[NatsBroker] = [NatsBroker()]
 
 
 async def test_lifespan_publishes_resources_and_withdraws_them(override_settings, make_settings) -> None:

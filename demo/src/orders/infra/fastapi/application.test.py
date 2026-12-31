@@ -76,7 +76,7 @@ def test_readiness_fails_when_database_is_broken(make_settings) -> None:
             raise RuntimeError(msg)
 
     broken = async_sessionmaker(BrokenEngine(), expire_on_commit=False)  # ty: ignore[invalid-argument-type]
-    with TestClient(_app(broken, make_settings())) as client:  # type: ignore[arg-type]
+    with TestClient(_app(broken, make_settings())) as client:
         response = client.get("/health/ready")
     assert response.status_code == 503
     assert response.json()["failed"] == ["database"]

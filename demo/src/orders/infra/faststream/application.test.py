@@ -7,6 +7,7 @@ import pytest
 from faststream import Depends
 from faststream.nats import NatsBroker, TestNatsBroker
 from faststream.nats.annotations import NatsMessage
+from faststream.nats.subscriber import LogicSubscriber
 from sqlalchemy import select
 
 from orders.dependencies.database import SESSION_FACTORY_CONTEXT_KEY
@@ -21,7 +22,8 @@ from orders.services.orders import create_order
 def test_factory_registers_the_subscription(make_settings) -> None:
     _, broker = build_application(make_settings(), broker=NatsBroker())
     (handler,) = broker.subscribers
-    assert handler.subject.template == subscribers.ORDERS_CREATED_SUBJECT  # ty: ignore[missing-attribute]
+    assert isinstance(handler, LogicSubscriber)  # `subject` lives on the NATS subscriber, not the base class
+    assert handler.subject.template == subscribers.ORDERS_CREATED_SUBJECT
 
 
 def test_factory_refuses_a_disabled_nats(make_settings) -> None:

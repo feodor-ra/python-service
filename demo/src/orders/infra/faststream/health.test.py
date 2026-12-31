@@ -4,6 +4,7 @@ same way production publishes them. The app is driven as an ASGI server would.""
 
 import asyncio
 from json import loads
+from typing import Any
 from unittest.mock import AsyncMock
 
 import pytest
@@ -13,15 +14,14 @@ from faststream.nats import NatsBroker
 from orders.dependencies.database import SESSION_FACTORY_CONTEXT_KEY
 from orders.dependencies.faststream import BROKER_CONTEXT_KEY, SETTINGS_CONTEXT_KEY
 from orders.domain.errors.configuration import DatabaseDisabledError
-
-from .application import build_application
-from .health import health_routes
+from orders.infra.faststream.application import build_application
+from orders.infra.faststream.health import health_routes
 
 
 def _broker(*, healthy: bool = True, slow: bool = False) -> NatsBroker:
     """A real broker (never connected) whose `ping` is replaced at the transport boundary."""
 
-    async def ping(_timeout: float | None = None, **_kwargs) -> bool:
+    async def ping(timeout: float | None) -> bool:  # ruff: ignore[async-function-with-timeout]  # the broker's signature
         if slow:
             await asyncio.sleep(10)
         return healthy
@@ -37,11 +37,13 @@ def _broker(*, healthy: bool = True, slow: bool = False) -> NatsBroker:
 def app(override_settings, make_settings) -> AsgiFastStream:
     """A consumer app over the real lifespan; the broker's ping is replaced (no connection)."""
     override_settings(make_settings())
-    return build_application(make_settings(), broker=_broker())[0]
+    app, _ = build_application(make_settings(), broker=_broker())
+    assert isinstance(app, AsgiFastStream)  # the factory returns `Unknown`: faststream's internals are untyped
+    return app
 
 
-async def _request(app: AsgiFastStream, path: str) -> tuple[int, dict]:
-    sent: list[dict] = []
+async def _request(app: AsgiFastStream, path: str) -> tuple[int, dict[str, Any]]:
+    sent: list[dict[str, Any]] = []
 
     async def receive():
         return {"type": "http.request", "body": b""}

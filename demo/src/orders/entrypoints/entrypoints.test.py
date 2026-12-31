@@ -83,8 +83,8 @@ def test_migrate_runs_upgrade_and_downgrade(
     monkeypatch.setattr(migrate_module.command, "upgrade", lambda _cfg, rev: calls.append(("upgrade", rev)))
     monkeypatch.setattr(migrate_module.command, "downgrade", lambda _cfg, rev: calls.append(("downgrade", rev)))
     override_settings(make_settings(database=database_section("postgres")))
-    assert _invoke(["migrate"]).exit_code == 0  # type: ignore[attr-defined]
-    assert _invoke(["migrate", "--downgrade"]).exit_code == 0  # type: ignore[attr-defined]
+    assert _invoke(["migrate"]).exit_code == 0
+    assert _invoke(["migrate", "--downgrade"]).exit_code == 0
     assert calls == [("upgrade", "head"), ("downgrade", "base")]
 
 

@@ -2,7 +2,7 @@
 
 from datetime import timedelta
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, override
 
 from pydantic import TypeAdapter, ValidationError
 from pydantic_settings import (
@@ -41,12 +41,13 @@ class Settings(BaseSettings):
     readiness_timeout: timedelta
 
     @classmethod
+    @override
     def settings_customise_sources(
         cls,
         settings_cls: type[BaseSettings],
         init_settings: PydanticBaseSettingsSource,
-        env_settings: PydanticBaseSettingsSource,  # ruff: ignore[unused-class-method-parameter]  # replaced with subclasses below
-        dotenv_settings: PydanticBaseSettingsSource,  # ruff: ignore[unused-class-method-parameter]  # replaced with subclasses below
+        env_settings: PydanticBaseSettingsSource,  # replaced with subclasses below
+        dotenv_settings: PydanticBaseSettingsSource,  # replaced with subclasses below
         file_secret_settings: PydanticBaseSettingsSource,
     ) -> tuple[PydanticBaseSettingsSource, ...]:
         return (
@@ -65,11 +66,13 @@ class Settings(BaseSettings):
 
 
 class _EnvSource(EnvSettingsSource):
+    @override
     def __call__(self) -> dict[str, Any]:
         return _parse_bool_flags(super().__call__())
 
 
 class _DotEnvSource(DotEnvSettingsSource):
+    @override
     def __call__(self) -> dict[str, Any]:
         return _parse_bool_flags(super().__call__())
 

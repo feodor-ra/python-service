@@ -94,12 +94,21 @@ ignore = [
 python-version = "3.14"
 
 [tool.ty.rules]
-# A finite union must be matched exhaustively; a new member is a type error, not a silent `case _`.
-non-exhaustive-match = "error"
+# Every rule is an error: `warn` would still fail `ty check`, but only `error` is visible in editors and pre-commit.
+all = "error"
 
 [tool.ty.src]
-include = ["src"]
-exclude = ["**/*.test.py", "conftest.py", "src/orders/modules/database/migrations"]
+include = ["src", "conftest.py"]
+exclude = ["src/orders/modules/database/migrations"]
+
+# Tests live next to the code inside `src/`, so `uv check` cannot tell them from package code and
+# asks for `pytest` as a runtime dependency. Packaging is checked by `uv build`; test files keep
+# every other rule.
+[[tool.ty.overrides]]
+include = ["**/*.test.py", "conftest.py"]
+
+[tool.ty.overrides.rules]
+missing-direct-dependency = "ignore"
 
 [tool.pytest.ini_options]
 python_files = ["*.test.py"]

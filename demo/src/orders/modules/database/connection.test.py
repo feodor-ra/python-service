@@ -61,7 +61,7 @@ def test_get_url_covers_every_driver_of_the_union(database_section) -> None:
 
 def test_unknown_database_settings_are_rejected_loudly() -> None:
     with pytest.raises(AssertionError, match="unknown database settings"):
-        get_url({"type": "mysql"})  # type: ignore[arg-type]
+        get_url({"type": "mysql"})  # type: ignore[arg-type, ty:invalid-argument-type]  # the wrong type is the point
 
 
 def test_pool_class_shares_the_in_memory_connection_and_leaves_files_to_the_dialect(

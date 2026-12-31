@@ -8,6 +8,23 @@
 
 В `.pre-commit-config.yaml` подключай официальные удалённые репозитории Ruff и `ty`. Фиксируй `rev` на тех же версиях, что и в `uv.lock`. Хуки Ruff проверяют код без правок, а хук `ty` проверяет весь проект с зависимостями из lockfile, даже при удалении файла.
 
+`[tool.ty.rules]` содержит ровно `all = "error"` и не ослабляет отдельные правила. Это обязательный режим: `warn` тоже валит `ty check`, но остаётся невидимым в редакторе и хуке, поэтому `non-exhaustive-match`, `invalid-argument-type` и `missing-override-decorator` читаются как ошибки на каждой поверхности. `[tool.ty.src]` включает `src` и `conftest.py`; `exclude` оставляет только каталог миграций. Тесты проверяются наравне с production-кодом — аннотации в них необязательны там, где `ty` выводит тип сам, а не потому что файл исключён.
+
+Хук `ty` — это `uv check`, а не `ty check`: он читает метаданные зависимостей uv, поэтому только в нём включается `missing-direct-dependency`. Тесты лежат внутри `src/`, uv не относит их к коду пакета и не считает non-package файлами, поэтому хук требует `pytest` в runtime-зависимостях. Это единственное ослабление — `[[tool.ty.overrides]]` с `include = ["**/*.test.py", "conftest.py"]` и `missing-direct-dependency = "ignore"`: тесты остаются под всеми остальными правилами, а `import pytest` в production-коде хук по-прежнему отвергает. Не переноси тестовые зависимости в `[project.dependencies]`: они попадут в wheel. `all = "error"` остаётся без единого `ignore`/`warn` в `[tool.ty.rules]`.
+
+### Исправление ошибок ty
+
+Ошибка типизации — это вопрос к границе, а не к комментарию. Выбери исправление по причине ошибки:
+
+- **Переопределяемый метод без `@override`** (`missing-override-decorator`): поставь `@typing.override` под `@classmethod`/`@property` и над `def`. После этого Ruff перестаёт ругаться на неиспользуемые параметры метода — убери лишние `# ruff: ignore[unused-class-method-parameter]`, иначе сработает `unused-suppression-comment`.
+- **Фейк или заглушка с чужой сигнатурой** (`invalid-assignment`, `invalid-argument-type` к полю/атрибуту библиотеки): повтори сигнатуру замещаемого метода один в один — имя и тип параметра, а не `_timeout` с `**kwargs`. Параметр `timeout` в заглушке — чужая сигнатура: подави `async-function-with-timeout` на строке с пояснением.
+- **Атрибут, которого нет у базового класса** (`missing-attribute` на `handler.subject` у `broker.subscribers`): `subscribers` типизирован базовым `SubscriberUsecase`, а `subject` живёт на `LogicSubscriber`. Сузь через `assert isinstance(handler, LogicSubscriber)`; `LogicSubscriber` — публичный класс `faststream.nats.subscriber`.
+- **`Unknown` из нетипизированной библиотеки** (`unsound-return`, `invalid-argument-type: found object`): не аннотируй атрибут фейка как `object()` — дай ему реальный тип, который ждёт граница (`self.brokers: list[NatsBroker] = [NatsBroker()]`; брокер не стартует). Значение из фабрики с нетипизированными внутренностями сузь через `assert isinstance(app, AsgiFastStream)` перед `return`.
+- **Непараметризованный generic** (`missing-type-argument` на `dict`, `list`): укажи аргументы (`dict[str, Any]`, `list[dict[str, Any]]`), а не `dict`.
+- **Намеренно неверный тип в тесте** (проверка runtime-защиты: `get_url({"type": "mysql"})`, `SQLiteDatabaseSettings(..., host=...)`): оставь подавление на строке и назови правило `ty`: `# ty: ignore[invalid-argument-type]`. В комментарии `type: ignore` кода без префикса `ty:` читаются как mypy-коды и `ty` не подавляют; пиши `# type: ignore[arg-type, ty:invalid-argument-type]` только когда комментарий обслуживает оба инструмента, иначе — `# ty: ignore[...]`. Каждое подавление проверяется правилом `unused-ignore-comment`/`unused-type-ignore-comment`: если после исправления типизации комментарий перестал быть нужным, `ty` сам на него укажет — удали его.
+
+Относительный импорт (`from .x import y`) в файле `*.test.py` не разрешается: `ty` видит модуль `x.test` и не находит пакет. В тестах импортируй абсолютно (`from orders.infra.faststream.application import build_application`); в production-коде относительные импорты допустимы.
+
 ```bash
 uv python install 3.14
 uv lock
@@ -20,9 +37,9 @@ Ruff: `ALL` и `preview`, 120 колонок, двойные кавычки. И�
 
 ## Тесты рядом с кодом
 
-- `src/orders/services/orders.py` → `src/orders/services/orders.test.py`; в тесте `from .orders import create_order`. Рядом с тестом и в каждом родительском каталоге пакета должен быть `__init__.py`.
+- `src/orders/services/orders.py` → `src/orders/services/orders.test.py`; в тесте `from orders.services.orders import create_order`. Рядом с тестом и в каждом родительском каталоге пакета должен быть `__init__.py`.
 - Используй [`pytest-dotted`](https://pypi.org/project/pytest-dotted/) как тестовую зависимость. В `[tool.pytest.ini_options]` шаблона `python_files = ["*.test.py"]` выбирает файлы, а `-p pytest_dotted` в `addopts` подключает сборщик, который загружает тест под отдельным именем. Для `*.test.py` этот сборщик не использует assertion rewriting pytest. Проверь `pytest --collect-only` и `just test` с двумя xdist-воркерами.
-- Общие ресурсы — pytest-фикстуры из корневого `conftest.py`, получаемые по имени параметра; не импортируй `conftest`. Типизация тестов мягче: аннотации необязательны, `ty` пропускает `**/*.test.py`; production остаётся под проверкой. Оставляй полезные типы у сложных фикстур и заглушек.
+- Общие ресурсы — pytest-фикстуры из корневого `conftest.py`, получаемые по имени параметра; не импортируй `conftest`. Тесты находятся под тем же `ty` с `all = "error"`, что и production; аннотации необязательны там, где тип выводится, а у сложных фикстур и заглушек ставь явные типы, чтобы фейк совпадал с границей, которую подменяет.
 - Для фабрики, которая не хранит состояние между вызовами и не зависит от фикстур с более узким скоупом, используй `@pytest.fixture(scope="session")`. Определи вызываемую функцию внутри фикстуры и возвращай её; каждый вызов создаёт новый объект. Фикстуры с изменяемым состоянием на один тест или с `monkeypatch` оставляй с `function`-скоупом.
 - Не подключай внешние сервисы: БД — SQLite in-memory с `Base.metadata.create_all`, async-движком и `StaticPool`, если соединение нужно разделять между сессиями. Фикстура закрывает движок. Для внешних HTTP/gRPC-клиентов подставь транспорт или stub, для Redis — Fake Redis, для FastStream — `Test…Broker` без сети. Утверждай только то, что имитатор способен доказать.
 - `pytest-cov` включает `branch = true`, порог `fail_under = 100` для всего production-пакета. Исключай тесты, тестовую обвязку и весь каталог миграций, не CLI или рукописную диалектную ветку. Блокирующий запуск сервера подменяй на границе `run`, проверяя команду Typer, её валидацию и параметры запуска. Не измеряй только изменённые модули и не округляй порог.
