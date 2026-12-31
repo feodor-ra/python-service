@@ -8,17 +8,16 @@ import pytest
 from . import (
     Disabled,
     NATSSettings,
-    PostgresDatabaseSettings,
     Settings,
     SQLiteDatabaseSettings,
     load_settings,
 )
 
 
-def test_defaults_are_placeholders_not_secrets(configuration_dir: Path) -> None:
+def test_defaults_need_no_secrets_and_run_without_external_services(configuration_dir: Path) -> None:
     settings = load_settings()
-    assert isinstance(settings.database, PostgresDatabaseSettings)
-    assert settings.database.password.get_secret_value() == "<database-password>"
+    assert isinstance(settings.database, SQLiteDatabaseSettings)
+    assert settings.database.path == Path(":memory:")
     assert isinstance(settings.nats, Disabled)
     assert settings.readiness_timeout == timedelta(seconds=2)
 
@@ -51,9 +50,8 @@ def test_env_beats_local_file(configuration_dir: Path, monkeypatch: pytest.Monke
 
 
 def test_env_overrides_a_nested_field(configuration_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("ORDERS__DATABASE__PORT", "6543")
-    database = load_settings().database
-    assert isinstance(database, PostgresDatabaseSettings) and database.port == 6543
+    monkeypatch.setenv("ORDERS__API__PORT", "6543")
+    assert load_settings().api.port == 6543
 
 
 def test_local_file_enables_nats(configuration_dir: Path) -> None:
@@ -63,8 +61,8 @@ def test_local_file_enables_nats(configuration_dir: Path) -> None:
 
 def test_incomplete_enabled_section_exits_with_message(configuration_dir: Path) -> None:
     (configuration_dir / "configuration.yaml").write_text(
-        "database:\n  enable: true\n  type: sqlite\n"
-    )  # sqlite needs `path`
+        "database:\n  enable: true\n  type: postgres\n  host: db\n  port: 5432\n  user: u\n"
+    )  # postgres also needs `password` and `name`; `path` from the defaults does not satisfy them
     with pytest.raises(SystemExit, match="invalid configuration"):
         load_settings()
 
@@ -149,7 +147,10 @@ def test_database_typo_is_not_discarded(configuration_dir: Path) -> None:
 
 
 def test_old_driver_fields_are_rejected_after_deep_merge(configuration_dir: Path) -> None:
-    (configuration_dir / "configuration.yaml").write_text("database: {type: sqlite, path: ':memory:'}\n")
+    # Deep merge keeps `path` from the defaults, which the postgres branch must reject.
+    (configuration_dir / "configuration.yaml").write_text(
+        "database: {type: postgres, host: db, port: 5432, user: u, password: p, name: n}\n"
+    )
     with pytest.raises(SystemExit, match="invalid configuration") as error:
         load_settings()
     assert "extra_forbidden" in str(error.value.__cause__)

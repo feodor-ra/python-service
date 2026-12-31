@@ -1,16 +1,14 @@
-# Service defaults. Placeholders show what a value looks like; they are NOT secrets.
+# Service defaults for development and CI. They are NOT secrets: SQLite lives in memory and
+# disappears with the process, so `migrate` leaves nothing behind. Production images drop this
+# file; every value there comes from env, a mounted `configuration.yaml` or file secrets.
 api:
   host: 127.0.0.1
   port: 8000
   trusted_proxies: null
 database:
   enable: true
-  type: postgres
-  host: <database-host>
-  port: 5432
-  user: <database-user>
-  password: <database-password>
-  name: <database-name>
+  type: sqlite
+  path: ":memory:"
 nats:
   enable: false
 log_level: info

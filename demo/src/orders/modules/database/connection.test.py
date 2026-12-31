@@ -41,17 +41,21 @@ def test_database_section_helper_covers_every_shape(database_section) -> None:
     assert isinstance(database_section("postgres"), PostgresDatabaseSettings)
 
 
-async def test_open_session_factory_for_a_file_path_creates_tables(tmp_path: Path) -> None:
-    """A file path leaves the `:memory:` branch (default pool); the engine is disposed on exit."""
-    from sqlalchemy import text
+async def test_open_session_factory_creates_the_schema_only_in_memory(tmp_path: Path) -> None:
+    """An in-memory database starts from the current metadata; a file keeps whatever migrations put there."""
+    from sqlalchemy import inspect, text
 
     from orders.modules.database import open_session_factory
 
-    async with (
-        open_session_factory(SQLiteDatabaseSettings(enable=True, type="sqlite", path=tmp_path / "app.db")) as factory,
-        factory() as session,
-    ):
+    memory = SQLiteDatabaseSettings(enable=True, type="sqlite", path=Path(":memory:"))
+    file = SQLiteDatabaseSettings(enable=True, type="sqlite", path=tmp_path / "app.db")
+    async with open_session_factory(memory) as factory, factory() as session:
+        tables = await (await session.connection()).run_sync(lambda sync: inspect(sync).get_table_names())
+        assert tables == ["orders", "outbox"]
+    async with open_session_factory(file) as factory, factory() as session:
         assert (await session.execute(text("SELECT 1"))).scalar_one() == 1
+        tables = await (await session.connection()).run_sync(lambda sync: inspect(sync).get_table_names())
+        assert tables == []
 
 
 def test_get_url_covers_every_driver_of_the_union(database_section) -> None:
