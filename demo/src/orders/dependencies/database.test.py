@@ -5,8 +5,9 @@ import pytest
 from sqlalchemy import event, text
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from orders.dependencies.database import provide_sessions
 from orders.domain.errors.configuration import DatabaseDisabledError
+
+from .database import provide_sessions
 
 
 async def test_dependency_owns_the_engine_and_disposes_it_once(make_settings) -> None:

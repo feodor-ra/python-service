@@ -13,10 +13,11 @@ from sqlalchemy import select
 from orders.dependencies.database import SESSION_FACTORY_CONTEXT_KEY
 from orders.domain.errors.configuration import DatabaseDisabledError
 from orders.domain.orders import CreateOrderRequest, OrderCreatedEvent
-from orders.infra.faststream import subscribers
-from orders.infra.faststream.application import build_application
 from orders.modules.database import AsyncSessionFactory, OrderRow
 from orders.services.orders import create_order
+
+from . import subscribers
+from .application import build_application
 
 
 def test_factory_registers_the_subscription(make_settings) -> None:

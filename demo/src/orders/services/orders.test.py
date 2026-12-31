@@ -9,7 +9,8 @@ from sqlalchemy import select
 from orders.domain.errors.orders import UserSuspendedError
 from orders.domain.orders import CreateOrderRequest, OrderCreatedEvent
 from orders.modules.database import AsyncSessionFactory, OrderRow, OutboxRow
-from orders.services.orders import create_order, handle_order_created
+
+from .orders import create_order, handle_order_created
 
 
 async def _reject(detail: str) -> None:

@@ -10,9 +10,10 @@ from faststream.nats import NatsBroker
 from faststream.nats.subscriber import LogicSubscriber
 
 from orders.domain.orders import CreateOrderRequest, OrderCreatedEvent
-from orders.infra.faststream import subscribers
 from orders.modules.database import AsyncSessionFactory
 from orders.services.orders import create_order
+
+from . import subscribers
 
 
 async def _deliver(event: OrderCreatedEvent, session_factory: AsyncSessionFactory) -> tuple[AckSpy, AsyncMock]:
@@ -68,13 +69,13 @@ class MessageFake:
 
 async def test_bind_ack_confirms_the_current_message() -> None:
     msg = MessageFake()
-    await subscribers.bind_ack(msg)()  # type: ignore[arg-type, ty:invalid-argument-type]  # a duck-typed message
+    await subscribers.bind_ack(msg)()  # type: ignore[arg-type]  # a duck-typed message
     assert msg.acked == 1
 
 
 async def test_bind_reject_confirms_and_requests_no_redelivery() -> None:
     msg = MessageFake()
-    await subscribers.bind_reject(msg)("unused")  # type: ignore[arg-type, ty:invalid-argument-type]  # a duck-typed message
+    await subscribers.bind_reject(msg)("unused")  # type: ignore[arg-type]  # a duck-typed message
     assert msg.acked == 1
 
 

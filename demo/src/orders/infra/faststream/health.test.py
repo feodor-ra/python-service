@@ -14,8 +14,9 @@ from faststream.nats import NatsBroker
 from orders.dependencies.database import SESSION_FACTORY_CONTEXT_KEY
 from orders.dependencies.faststream import BROKER_CONTEXT_KEY, SETTINGS_CONTEXT_KEY
 from orders.domain.errors.configuration import DatabaseDisabledError
-from orders.infra.faststream.application import build_application
-from orders.infra.faststream.health import health_routes
+
+from .application import build_application
+from .health import health_routes
 
 
 def _broker(*, healthy: bool = True, slow: bool = False) -> NatsBroker:

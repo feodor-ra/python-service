@@ -12,9 +12,10 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from orders.dependencies.database import provide_sessions
 from orders.dependencies.settings import get_settings
 from orders.domain.orders import OrderResponse
-from orders.infra.fastapi.application import build_application
 from orders.modules.database import AsyncSessionFactory
 from orders.modules.settings import Settings
+
+from .application import build_application
 
 
 def _override(factory: AsyncSessionFactory) -> Callable[[], AsyncIterator[AsyncSessionFactory]]:
@@ -28,6 +29,7 @@ def _override(factory: AsyncSessionFactory) -> Callable[[], AsyncIterator[AsyncS
 
 def _app(factory: AsyncSessionFactory | None, settings: Settings) -> FastAPI:
     app = build_application(settings)
+    assert isinstance(app, FastAPI)  # relatively imported in a dotted test file: ty sees the factory as `Unknown`
     app.dependency_overrides[get_settings] = lambda: settings
     if factory is not None:
         app.dependency_overrides[provide_sessions] = _override(factory)

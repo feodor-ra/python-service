@@ -109,6 +109,9 @@ include = ["**/*.test.py", "conftest.py"]
 
 [tool.ty.overrides.rules]
 missing-direct-dependency = "ignore"
+# ty cannot map `x.test.py` (dots in the name) to its package, so every relative import in a
+# test file is reported as unresolved (astral-sh/ty#839). pytest resolves them fine.
+import-not-found = "ignore"
 
 [tool.pytest.ini_options]
 python_files = ["*.test.py"]

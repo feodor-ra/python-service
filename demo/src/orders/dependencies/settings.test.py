@@ -4,8 +4,9 @@ from pathlib import Path
 
 import pytest
 
-from orders.dependencies import settings as settings_dependency
 from orders.modules.settings import Settings
+
+from . import settings as settings_dependency
 
 
 def test_get_settings_reads_the_cascade_every_time(configuration_dir: Path) -> None:

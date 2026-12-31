@@ -6,11 +6,12 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner, Result
 
-from orders.entrypoints import fastapi as serve_module
-from orders.entrypoints import faststream as consume_module
-from orders.entrypoints import migrate as migrate_module
-from orders.entrypoints.typer import app
 from orders.modules.settings import Disabled
+
+from . import fastapi as serve_module
+from . import faststream as consume_module
+from . import migrate as migrate_module
+from .typer import app
 
 runner = CliRunner()
 

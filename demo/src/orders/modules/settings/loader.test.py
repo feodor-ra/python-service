@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from orders.modules.settings import (
+from . import (
     Disabled,
     NATSSettings,
     PostgresDatabaseSettings,
