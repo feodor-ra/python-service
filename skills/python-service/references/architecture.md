@@ -5,7 +5,7 @@
 ├── AGENTS.md                       # Предметная область и правило применять python-service
 ├── conftest.py                     # Общие фикстуры
 ├── pyproject.toml / uv.lock / .python-version
-├── Justfile / Dockerfile / docker-compose.yaml
+├── Justfile / Dockerfile / compose.yaml / .dockerignore
 ├── .gitignore / .pre-commit-config.yaml / .github/workflows/
 ├── configuration.default.yaml / configuration.yaml  # Источники настроек (см. settings-di.md)
 └── src/<service>/

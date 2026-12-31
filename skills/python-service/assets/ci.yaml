@@ -21,8 +21,27 @@ jobs:
           export UV_PYTHON=3.14
           wheel=$(realpath dist/*.whl)
           tmp=$(mktemp -d)
-          cp configuration.default.yaml "$tmp/"
           cd "$tmp"
           uv venv --python 3.14
           uv pip install "$wheel"
           .venv/bin/orders --help
+          cat > configuration.yaml <<'YAML'
+          api: {host: localhost, port: 8000}
+          database: {enable: true, type: sqlite, path: orders.db}
+          nats: {enable: false}
+          log_level: info
+          readiness_timeout: PT2S
+          YAML
+          .venv/bin/orders migrate
+          test -s "$tmp/orders.db"
+      - name: Build both Docker targets
+        run: |
+          docker build --target development -t orders:development .
+          docker build --target production -t orders:production .
+      - name: Development image carries the defaults; production image does not
+        run: |
+          docker run --rm --entrypoint sh orders:development -c 'test -s /app/configuration.default.yaml'
+          docker run --rm --entrypoint sh orders:production -c 'test ! -e /app/configuration.default.yaml'
+          docker run --rm orders:development --help
+          docker run --rm orders:production --help
+          docker compose config --quiet
