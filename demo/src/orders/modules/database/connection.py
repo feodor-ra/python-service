@@ -6,9 +6,8 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
 from sqlalchemy import URL
-from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
-from sqlalchemy.pool import StaticPool
+from sqlalchemy.pool import Pool, StaticPool
 
 from orders.modules.settings import DatabaseEnabled, PostgresDatabaseSettings, SQLiteDatabaseSettings
 
@@ -28,18 +27,21 @@ def get_url(settings: DatabaseEnabled) -> URL:
                 port=settings.port,
                 database=settings.name,
             )
-        case _:
-            # Unreachable by the `DatabaseEnabled` type; keeps the match exhaustive for the type checker.
-            raise AssertionError(f"unknown database settings: {settings!r}")
+    # Unreachable by the type (the match is exhaustive); guards callers that bypass it at runtime.
+    raise AssertionError(f"unknown database settings: {settings!r}")
+
+
+def get_pool_class(settings: DatabaseEnabled) -> type[Pool] | None:
+    """SQLite in-memory holds one connection per pool; StaticPool shares it so every session sees
+    the same data. Every other database uses the dialect's default pool."""
+    if isinstance(settings, SQLiteDatabaseSettings) and str(settings.path) == ":memory:":
+        return StaticPool
+    return None
 
 
 @asynccontextmanager
 async def open_session_factory(settings: DatabaseEnabled) -> AsyncGenerator[AsyncSessionFactory]:
-    url = get_url(settings)
-    # SQLite in-memory holds one connection per pool; StaticPool shares it so every session sees the same data.
-    engine: AsyncEngine = create_async_engine(
-        url, poolclass=StaticPool if make_url(url).database == ":memory:" else None
-    )
+    engine: AsyncEngine = create_async_engine(get_url(settings), poolclass=get_pool_class(settings))
     try:
         yield async_sessionmaker(engine, expire_on_commit=False)
     finally:

@@ -93,6 +93,10 @@ ignore = [
 [tool.ty.environment]
 python-version = "3.14"
 
+[tool.ty.rules]
+# A finite union must be matched exhaustively; a new member is a type error, not a silent `case _`.
+non-exhaustive-match = "error"
+
 [tool.ty.src]
 include = ["src"]
 exclude = ["**/*.test.py", "conftest.py", "src/orders/modules/database/migrations"]

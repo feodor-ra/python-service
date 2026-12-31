@@ -77,11 +77,9 @@ class _DotEnvSource(DotEnvSettingsSource):
 def _parse_bool_flags(source: dict[str, Any]) -> dict[str, Any]:
     """Env and dotenv sources leave nested leaves as strings; parse the flags a union needs."""
     for value in source.values():
-        if isinstance(value, dict):
-            match value:
-                case {"enable": str() as flag}:
-                    try:
-                        value["enable"] = _BOOL.validate_python(flag)
-                    except ValidationError:
-                        value["enable"] = flag
+        if isinstance(value, dict) and isinstance(flag := value.get("enable"), str):
+            try:
+                value["enable"] = _BOOL.validate_python(flag)
+            except ValidationError:
+                value["enable"] = flag
     return source

@@ -53,6 +53,26 @@ async def test_open_session_factory_for_a_file_path_creates_tables(tmp_path: Pat
         assert (await session.execute(text("SELECT 1"))).scalar_one() == 1
 
 
+def test_get_url_covers_every_driver_of_the_union(database_section) -> None:
+    sqlite = SQLiteDatabaseSettings(enable=True, type="sqlite", path=Path(":memory:"))
+    drivers = [get_url(sqlite), get_url(database_section("postgres"))]
+    assert [url.drivername for url in drivers] == ["sqlite+aiosqlite", "postgresql+asyncpg"]
+
+
 def test_unknown_database_settings_are_rejected_loudly() -> None:
     with pytest.raises(AssertionError, match="unknown database settings"):
         get_url({"type": "mysql"})  # type: ignore[arg-type]
+
+
+def test_pool_class_shares_the_in_memory_connection_and_leaves_files_to_the_dialect(
+    tmp_path: Path, database_section
+) -> None:
+    from sqlalchemy.pool import StaticPool
+
+    from orders.modules.database.connection import get_pool_class
+
+    memory = SQLiteDatabaseSettings(enable=True, type="sqlite", path=Path(":memory:"))
+    file = SQLiteDatabaseSettings(enable=True, type="sqlite", path=tmp_path / "app.db")
+    assert get_pool_class(memory) is StaticPool
+    assert get_pool_class(file) is None
+    assert get_pool_class(database_section("postgres")) is None
