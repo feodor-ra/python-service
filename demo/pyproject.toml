@@ -30,6 +30,7 @@ test = [
     "pytest~=9.2.0",
     "pytest-asyncio~=1.5.0",
     "pytest-cov~=7.1.0",
+    "pytest-dotted~=0.1.0",
     "pytest-xdist~=3.7",
 ]
 
@@ -44,9 +45,8 @@ orders = "orders.entrypoints.typer:main"
 package = true
 
 [tool.uv.build-backend]
-# Tests and the test-only collector are development inputs: they stay in the repository (and the
-# sdist, so a release can be tested), but never ship in the wheel.
-wheel-exclude = ["**/*.test.py", "src/orders/pytest_plugin"]
+# Tests stay in the repository and sdist, but do not ship in the wheel.
+wheel-exclude = ["**/*.test.py"]
 
 [tool.ruff]
 target-version = "py314"
@@ -88,7 +88,6 @@ ignore = [
     "import-outside-top-level",
 ]
 
-"src/orders/pytest_plugin/*.py" = ["import-private-name", "invalid-module-name"]  # reads pytest internals
 "src/orders/entrypoints/*.py" = ["boolean-positional-parameter-default"]  # Typer options
 
 [tool.ty.environment]
@@ -96,14 +95,14 @@ python-version = "3.14"
 
 [tool.ty.src]
 include = ["src"]
-exclude = ["**/*.test.py", "conftest.py", "src/orders/pytest_plugin", "src/orders/modules/database/migrations"]
+exclude = ["**/*.test.py", "conftest.py", "src/orders/modules/database/migrations"]
 
 [tool.pytest.ini_options]
 python_files = ["*.test.py"]
 testpaths = ["src"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
-addopts = "--cov --cov-report=term-missing -n auto"
+addopts = "-p pytest_dotted --cov --cov-report=term-missing -n auto"
 
 [tool.coverage.run]
 branch = true
@@ -112,7 +111,6 @@ source = ["orders"]
 omit = [
     "*/test_*.py",
     "*/**/*.test.py",
-    "*/pytest_plugin/*",                   # test infrastructure, exercised by running the suite
     "*/modules/database/migrations/*",     # excluded by the skill's rule
 ]
 

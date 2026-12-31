@@ -1,4 +1,4 @@
-"""Shared fixtures. The plugin that collects `<module>.test.py` inside the package is loaded here."""
+"""Shared test fixtures."""
 
 from collections.abc import AsyncGenerator, Callable
 from typing import Any
@@ -13,8 +13,6 @@ from orders.modules.settings import (
     PostgresDatabaseSettings,
     Settings,
 )
-
-pytest_plugins = ["orders.pytest_plugin.dotted"]
 
 
 def _make_settings(**overrides: Any) -> Settings:

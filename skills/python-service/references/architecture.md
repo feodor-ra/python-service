@@ -3,7 +3,7 @@
 ```text
 <repo>/
 ├── AGENTS.md                       # Предметная область и правило применять python-service
-├── conftest.py                     # Общие фикстуры и сбор *.test.py
+├── conftest.py                     # Общие фикстуры
 ├── pyproject.toml / uv.lock / .python-version
 ├── Justfile / Dockerfile / docker-compose.yaml
 ├── .gitignore / .pre-commit-config.yaml / .github/workflows/

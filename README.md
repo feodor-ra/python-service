@@ -13,7 +13,7 @@ ln -s "$PWD/python-service/skills/python-service" "$HOME/.freehand/skills/python
 
 Вызов: `/python-service`. Начните с [SKILL.md](skills/python-service/SKILL.md). Поддерживающие материалы хранятся рядом и нужны при установке.
 
-Примеры в справочниках показывают отдельные решения, а не являются готовым приложением. `skills/python-service/assets/` содержит переносимый сборщик тестов и базовую конфигурацию инструментов.
+Примеры в справочниках показывают отдельные решения, а не являются готовым приложением. `skills/python-service/assets/` содержит базовую конфигурацию инструментов. Сборку соседних тестов `<module>.test.py` обеспечивает отдельная тестовая зависимость [`pytest-dotted`](https://pypi.org/project/pytest-dotted/).
 
 ## Эталонный сервис
 
