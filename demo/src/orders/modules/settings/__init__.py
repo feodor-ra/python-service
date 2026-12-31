@@ -1,12 +1,16 @@
+from .api import APISettings
 from .base import Disabled, Integration
+from .database import DatabaseEnabled, PostgresDatabaseSettings, SQLiteDatabaseSettings
 from .loader import load_settings
-from .settings import DatabaseEnabled, NatsOn, PostgresDatabaseSettings, Settings, SQLiteDatabaseSettings
+from .nats import NATSSettings
+from .settings import Settings
 
 __all__ = (
+    "APISettings",
     "DatabaseEnabled",
     "Disabled",
     "Integration",
-    "NatsOn",
+    "NATSSettings",
     "PostgresDatabaseSettings",
     "SQLiteDatabaseSettings",
     "Settings",

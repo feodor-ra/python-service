@@ -44,6 +44,3 @@ async def open_session_factory(settings: DatabaseEnabled) -> AsyncGenerator[Asyn
         yield async_sessionmaker(engine, expire_on_commit=False)
     finally:
         await engine.dispose()
-
-
-session_factory = open_session_factory  # kept for callers that used the old name

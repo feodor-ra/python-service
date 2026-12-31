@@ -6,5 +6,7 @@ __pycache__
 .ruff_cache
 .coverage
 dist
-configure.yaml
+configuration.yaml
+configuration.default.yaml
+.env
 *.db

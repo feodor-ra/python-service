@@ -70,51 +70,18 @@ SessionFactory = Annotated[
 
 ## Источники настроек
 
-`Settings` наследует `BaseSettings`. Каскад в `settings_customise_sources` — **env → `./configure.yaml` → пакетный `configure.default.yaml`**, в порядке убывания приоритета. Библиотека объединяет вложенные словари по ключам, заменяет списки и скаляры; явный `null` заменяет прежнее значение. Не реализуй отдельный merge. Локальный YAML — только diff, может отсутствовать, в `.gitignore`; пакетные дефолты обязательны и доступны из установленного wheel независимо от CWD. Объявляй обязательные поля без дефолта, для опциональных допускается `= None`. Реальные секреты не коммить: в дефолтах допустим понятный плейсхолдер вроде `<database-password>`, без специальной проверки плейсхолдеров; ошибка может проявиться при подключении.
+`Settings` наследует `BaseSettings`. Загружай доверенную конфигурацию через `Settings.model_validate({})`. Порядок приоритета: **аргументы инициализации → env → `.env` → `configuration.yaml` → `configuration.default.yaml` → файловые секреты → дефолты модели**. Возвращай штатные `env_settings`, `dotenv_settings`, `init_settings` и `file_secret_settings`; дефолты модели библиотека добавляет сама. Файловые секреты читаются, если настроен каталог секретов.
 
-Используй `snake_case` в Python. При camelCase в YAML и `SECTION__FIELD_NAME` в env убедись, что оба источника дают библиотеке одинаковые ключи **до** слияния. Если `EnvSettingsSource` возвращает имена полей, нормализуй только ключи полей модели к YAML-алиасам, не ключи пользовательских словарей. Это нормализация одного источника, не алгоритм слияния. Простой проект с единым snake_case может использовать встроенный env-источник без нормализации. Для `null` через env задавай явный `env_parse_none_str`, если публично поддерживаешь такое переопределение. Для булевых `Literal` из env преобразуй строки флага в `bool` до выбора ветки (например, `TypeAdapter(bool)`); некорректное значение должно остаться ошибкой. Проверяй приоритет именно на вложенном поле и реальном имени переменной.
+Для YAML используй один `YamlConfigSettingsSource` с `yaml_file=[DEFAULT_FILE, LOCAL_FILE]` и `deep_merge=True`: внутри источника последний файл имеет приоритет. Файлы читаются из рабочего каталога. Версионируй `configuration.default.yaml` для разработки и CI; в релизном образе его быть не должно. Добавляй `.env` и `configuration.yaml` в `.gitignore`. При запуске установленного wheel предоставляй файлы в рабочем каталоге, а не внутри пакета.
 
-```python
-# Метод Settings; source для defaults получает путь к ресурсу пакета.
-@classmethod
-def settings_customise_sources(
-    cls,
-    settings_cls: type[BaseSettings],
-    init_settings: PydanticBaseSettingsSource,
-    env_settings: PydanticBaseSettingsSource,
-    dotenv_settings: PydanticBaseSettingsSource,
-    file_secret_settings: PydanticBaseSettingsSource,
-) -> tuple[PydanticBaseSettingsSource, ...]:
-    return (
-        env_settings,
-        YamlConfigSettingsSource(settings_cls, yaml_file=Path("configure.yaml")),
-        YamlConfigSettingsSource(settings_cls, yaml_file=packaged_config_path()),
-    )
-```
+Используй `snake_case` в моделях и YAML, а в env — имена тех же полей с префиксом сервиса и разделителем вложенности `__`, например `ORDERS__API__PORT`. Проверяй приоритет на вложенном поле. Оставь слияние штатным источникам: оно объединяет вложенные словари и не выбрасывает поля прежнего драйвера. Для смены драйвера без конфликтов предоставь полную конфигурацию без несовместимых нижележащих ключей. Обязательные поля объявляй без дефолта; для опциональных допускается `= None`. Реальные секреты не коммить.
 
-Резолвь ресурс через `importlib.resources`; если нужен `as_file()`, держи контекст открытым до окончания чтения. В тестах подменяй рабочий каталог/env либо используй валидированную тестовую модель из тех же пакетных дефолтов. Не выдавай конструкторные overrides за источник продакшн-каскада.
+## Модели и секции включения
 
-## Секции включения
+Размещай модели по секциям: `api.py`, `database.py`, `nats.py` и т. п.; порядок элементов внутри файлов — в [архитектуре](architecture.md#порядок-элементов-в-python-файле). В `base.py` оставляй общие модели, в `settings.py` — корневой `Settings` и сборку источников. Все модели настроек, кроме корневой, наследуют `BaseSettingsModel(BaseModel)` с `extra="forbid"`: секции без флага включения — напрямую, включаемые — через `Integration[Enable]`. В CamelCase сохраняй аббревиатуры в верхнем регистре: `APISettings`, `NATSSettings`, `SQLiteDatabaseSettings`. Включённую модель называй `<Имя>Settings`, а объединение включённой и выключенной веток при необходимости выноси в отдельное имя, например `NATSSection`.
 
-```python
-from typing import Annotated, Literal
+`Disabled(Integration[Literal[False]])` — одна общая выключенная ветка; включённая модель параметризуется как `class NATSSettings[Enable: bool = Literal[True]](Integration[Enable])`. Значение `enable` остаётся обязательным. Строковый флаг из env или dotenv штатный источник передаёт без преобразования, а `Discriminator("enable")` требует реальный `bool`. Для этого в подклассах `EnvSettingsSource` и `DotEnvSettingsSource` приведите только листья `enable` через `TypeAdapter(bool).validate_python`, как в [эталонном загрузчике](../../../demo/src/orders/modules/settings/settings.py). Используйте `Discriminator("enable")` без строковых меток и не объявляйте `enable` повторно в наследниках: достаточно `enable: Enable` в `Integration` и значения `Literal` в параметре дженерика. Некорректный флаг остаётся ошибкой валидации.
 
-from pydantic import BaseModel, ConfigDict, Discriminator
+Не нормализуй всю модель и не удаляй поля перед валидацией. Для БД внутри включённой ветки сохрани дискриминатор `type` с `Literal` по умолчанию для каждого драйвера. Проверяй отключение одним флагом, обе ветки драйвера и отказ на несовместимых полях.
 
-
-class Integration[Enabled: bool](BaseModel):
-    enable: Enabled
-
-
-class Disabled(Integration[Literal[False]]):
-    model_config = ConfigDict(extra="ignore")
-
-
-class RedisSettings(Integration[Literal[True]]):
-    url: str
-
-
-RedisSection = Annotated[Disabled | RedisSettings, Discriminator("enable")]
-```
-
-`Disabled` одна на весь пакет; не объявляй `RedisOff`, `DatabaseOff` и их копии. У `Disabled` только обязательный `enable`; остатки полей после deep merge не должны препятствовать отключению. Если enabled-веток несколько, внешний дискриминатор по `enable` разделяет `Disabled` и вложенный union включённых веток по `type`. Pydantic поддерживает вложенные `Annotated` с отдельным дискриминатором на каждый уровень: SQLite и PostgreSQL нельзя объявить двумя плоскими ветками одного `Discriminator("enable")`. Смена драйвера не отменяет согласованное слияние: в новой ветке не используй поля старой, а если строгая валидация запрещает остатки, явно нормализуй поля секции до проверки, не подменяя алгоритм слияния. Тестируй отключение одним флагом и обе включённые ветки.
+Уровень логирования объявляй через `Literal` поддерживаемых значений (`debug`, `info`, `warning`, `error`, `critical`). Длительности объявляй как `datetime.timedelta`, без единицы измерения в имени поля: `readiness_timeout`. В YAML используй ISO 8601 (например, `PT2S`); преобразуй в секунды через `total_seconds()` только на границе API, которое ожидает число.

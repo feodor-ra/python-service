@@ -21,6 +21,7 @@ jobs:
           export UV_PYTHON=3.14
           wheel=$(realpath dist/*.whl)
           tmp=$(mktemp -d)
+          cp configuration.default.yaml "$tmp/"
           cd "$tmp"
           uv venv --python 3.14
           uv pip install "$wheel"

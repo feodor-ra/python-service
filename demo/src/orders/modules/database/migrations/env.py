@@ -9,20 +9,9 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from orders.modules.database.connection import get_url
 from orders.modules.database.models import Base
-from orders.modules.settings import load_settings
-from orders.modules.settings.settings import PostgresDatabaseSettings, SQLiteDatabaseSettings
-
-config = context.config
+from orders.modules.settings import PostgresDatabaseSettings, SQLiteDatabaseSettings, load_settings
 
 target_metadata = Base.metadata
-
-
-def _url() -> str:
-    match load_settings().database:
-        case SQLiteDatabaseSettings() | PostgresDatabaseSettings() as enabled:
-            return get_url(enabled).render_as_string(hide_password=False)
-    msg = "migrations need the database; enable it in the configuration"
-    raise SystemExit(msg)
 
 
 def run_migrations_offline() -> None:
@@ -52,6 +41,14 @@ async def run_async_migrations() -> None:
 
 def run_migrations_online() -> None:
     run(run_async_migrations())
+
+
+def _url() -> str:
+    match load_settings().database:
+        case SQLiteDatabaseSettings() | PostgresDatabaseSettings() as enabled:
+            return get_url(enabled).render_as_string(hide_password=False)
+    msg = "migrations need the database; enable it in the configuration"
+    raise SystemExit(msg)
 
 
 if context.is_offline_mode():

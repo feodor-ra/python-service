@@ -40,10 +40,6 @@ async def check_broker(broker: NatsBroker) -> None:
         raise RuntimeError(msg)
 
 
-def _response(status: int, body: ProbeResult) -> AsgiResponse:
-    return AsgiResponse(dumps(body).encode(), status, JSON_HEADERS)
-
-
 def health_routes() -> list[tuple[str, HttpHandler]]:
     """`asgi_routes` for `AsgiFastStream`: liveness without dependencies, readiness with probes."""
 
@@ -78,7 +74,11 @@ def health_routes() -> list[tuple[str, HttpHandler]]:
             "broker": lambda: check_broker(broker),
             "database": lambda: check_database(session_factory),
         }
-        code, body = await run_probes(probes, settings.readiness_timeout_seconds)
+        code, body = await run_probes(probes, settings.readiness_timeout)
         return _response(code, body)
 
     return [("/health/live", live), ("/health/ready", ready)]
+
+
+def _response(status: int, body: ProbeResult) -> AsgiResponse:
+    return AsgiResponse(dumps(body).encode(), status, JSON_HEADERS)

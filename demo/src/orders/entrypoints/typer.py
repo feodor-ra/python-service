@@ -10,10 +10,10 @@ from typer import Typer
 app = Typer(name="orders", no_args_is_help=True, pretty_exceptions_enable=False)
 
 
+__all__ = ("app", "main")
+
+
 def main() -> None:
     from orders.entrypoints import fastapi, faststream, migrate  # ruff: ignore[unused-import, import-outside-top-level]  # registers the commands
 
     app()
-
-
-__all__ = ("app", "main")

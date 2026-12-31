@@ -12,7 +12,6 @@ from contextlib import asynccontextmanager
 from orders.dependencies.settings import SettingsDependency
 from orders.domain.errors.configuration import DatabaseDisabledError
 from orders.modules.database import AsyncSessionFactory, open_session_factory
-from orders.modules.settings import Disabled
 
 SESSION_FACTORY_CONTEXT_KEY = "session_factory"
 
@@ -20,8 +19,7 @@ SESSION_FACTORY_CONTEXT_KEY = "session_factory"
 @asynccontextmanager
 async def provide_sessions(settings: SettingsDependency) -> AsyncGenerator[AsyncSessionFactory]:
     """Own the engine for the whole application lifetime."""
-    database = settings.database
-    if isinstance(database, Disabled):
+    if (database := settings.database).enable is False:
         raise DatabaseDisabledError("Этот процесс требует базу данных")
     async with open_session_factory(database) as factory:
         yield factory

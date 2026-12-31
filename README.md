@@ -17,4 +17,4 @@ ln -s "$PWD/python-service/skills/python-service" "$HOME/.freehand/skills/python
 
 ## Эталонный сервис
 
-Каталог `demo/` — полный эталонный сервис `orders` (FastAPI + FastStream + Alembic), сверяемый с правилами скилла: 74 теста, 100% покрытия строк и ветвей production-кода, зелёные Ruff/`ty`/Import Linter, проверенные wheel и Docker-образ. Используй его как живой пример размещений и тестов; его ограничения описаны в `demo/AGENTS.md` (Core NATS, нет outbox-раннера).
+Каталог `demo/` — полный эталонный сервис `orders` (FastAPI + FastStream + Alembic), сверяемый с правилами скилла: 100% покрытия строк и ветвей production-кода, зелёные Ruff/`ty`/Import Linter, проверенные wheel и Docker-образ. Для локального запуска используй `demo/` как рабочий каталог. Используй сервис как живой пример размещений и тестов; его ограничения описаны в `demo/AGENTS.md` (Core NATS, нет outbox-раннера).

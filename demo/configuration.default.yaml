@@ -1,8 +1,8 @@
-# Packaged defaults. Placeholders show what a value looks like; they are NOT secrets.
+# Service defaults. Placeholders show what a value looks like; they are NOT secrets.
 api:
   host: 127.0.0.1
   port: 8000
-  trustedProxies: null
+  trusted_proxies: null
 database:
   enable: true
   type: postgres
@@ -13,5 +13,5 @@ database:
   name: <database-name>
 nats:
   enable: false
-logLevel: info
-readinessTimeoutSeconds: 2.0
+log_level: info
+readiness_timeout: PT2S

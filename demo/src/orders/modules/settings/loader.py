@@ -8,14 +8,16 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from .settings import LOCAL_FILE, Settings
+from .settings import DEFAULT_FILE, LOCAL_FILE, Settings
 
 
 def load_settings() -> Settings:
     try:
-        return Settings()
+        return Settings.model_validate({})
     except ValidationError as exc:
+        directory = Path.cwd()
         msg = (
-            f"invalid configuration ({Path.cwd() / LOCAL_FILE}, packaged defaults or env): {exc.error_count()} error(s)"
+            f"invalid configuration ({directory / LOCAL_FILE}, {directory / DEFAULT_FILE}; env or .env): "
+            f"{exc.error_count()} error(s)"
         )
         raise SystemExit(msg) from exc

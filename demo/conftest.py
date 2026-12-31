@@ -1,9 +1,12 @@
 """Shared test fixtures."""
 
 from collections.abc import AsyncGenerator, Callable
+from datetime import timedelta
+from pathlib import Path
 from typing import Any
 
 import pytest
+from pydantic_settings import BaseSettings, PydanticBaseSettingsSource
 from sqlalchemy import URL
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import StaticPool
@@ -38,19 +41,32 @@ def override_settings(monkeypatch: pytest.MonkeyPatch) -> Callable[[Settings], S
     return _apply
 
 
+class _TestSettings(Settings):
+    @classmethod
+    def settings_customise_sources(
+        cls,
+        settings_cls: type[BaseSettings],  # ruff: ignore[unused-class-method-parameter]
+        init_settings: PydanticBaseSettingsSource,
+        env_settings: PydanticBaseSettingsSource,  # ruff: ignore[unused-class-method-parameter]
+        dotenv_settings: PydanticBaseSettingsSource,  # ruff: ignore[unused-class-method-parameter]
+        file_secret_settings: PydanticBaseSettingsSource,  # ruff: ignore[unused-class-method-parameter]
+    ) -> tuple[PydanticBaseSettingsSource, ...]:
+        return (init_settings,)
+
+
 @pytest.fixture(scope="session")
 def make_settings() -> Callable[..., Settings]:
     def _make_settings(**overrides: Any) -> Settings:
-        """A validated configuration built from the packaged defaults' shape (no files, no env)."""
+        """A validated configuration built from the defaults' shape (no files, no env)."""
         data: dict[str, Any] = {
             "api": {"host": "127.0.0.1", "port": 8000},
             "database": {"enable": True, "type": "sqlite", "path": ":memory:"},
             "nats": {"enable": True, "url": "nats://127.0.0.1:4222"},
-            "logLevel": "info",
-            "readinessTimeoutSeconds": 2.0,
+            "log_level": "info",
+            "readiness_timeout": timedelta(seconds=2),
         }
         data.update(overrides)
-        return Settings.model_validate(data)
+        return _TestSettings.model_validate(data)
 
     return _make_settings
 
@@ -62,8 +78,25 @@ def database_section() -> Callable[[str], Any]:
             case "disabled":
                 return {"enable": False}
             case "postgres":
-                return PostgresDatabaseSettings(enable=True, host="db", port=5432, user="u", password="p", name="n")  # ruff: ignore[hardcoded-password-argument]
+                return PostgresDatabaseSettings(
+                    enable=True,
+                    type="postgres",
+                    host="db",
+                    port=5432,
+                    user="u",
+                    password="p",  # ruff: ignore[hardcoded-password-argument]
+                    name="n",
+                )
             case _:
                 return {"enable": True, "type": "sqlite", "path": ":memory:"}
 
     return _database_section
+
+
+@pytest.fixture
+def configuration_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Run with the reference default YAML in an isolated working directory."""
+    defaults = Path(__file__).with_name("configuration.default.yaml")
+    (tmp_path / defaults.name).write_bytes(defaults.read_bytes())
+    monkeypatch.chdir(tmp_path)
+    return tmp_path

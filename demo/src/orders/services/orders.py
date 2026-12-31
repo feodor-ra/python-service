@@ -22,36 +22,6 @@ PROCESSED = "processed"
 
 
 # ---- private: active session in, no commit out -----------------------------------------------
-def _user_is_suspended(user_id: str) -> bool:
-    """Stand-in for a real lookup (the demo has no users table): the `!suspended` suffix marks one."""
-    return user_id.endswith("!suspended")
-
-
-async def _insert_order(user_id: str, amount: int, session: AsyncSession) -> OrderResponse:
-    row = OrderRow(user_id=user_id, amount=amount)
-    session.add(row)
-    await session.flush()  # the row gets its id here; nothing is committed yet
-    return OrderResponse(id=str(row.id), user_id=user_id, amount=amount, status="created")
-
-
-def _add_outbox(event: OrderCreatedEvent, session: AsyncSession) -> None:
-    """Record the event in the same transaction as the change it reports (transactional outbox)."""
-    session.add(OutboxRow(event_type=OUTBOX_EVENT, payload=event.model_dump_json(by_alias=True)))
-
-
-async def _is_processed(order_id: UUID, session: AsyncSession) -> bool:
-    status = await session.scalar(select(OrderRow.status).where(OrderRow.id == order_id))
-    return status == PROCESSED
-
-
-async def _mark_processed(order_id: UUID, session: AsyncSession) -> None:
-    row = await session.get(OrderRow, order_id)
-    if row is None:
-        raise OrderNotFoundError(f"order {order_id} does not exist")
-    row.status = PROCESSED
-
-
-# ---- public: module-level functions owning their transaction ---------------------------------
 async def create_order(body: CreateOrderRequest, session_factory: SessionFactory) -> OrderResponse:
     """Create an order and record its event — one transaction, all or nothing."""
     async with session_factory.begin() as session:
@@ -84,3 +54,33 @@ async def handle_order_created(
         await reject(exc.detail)
         return
     await ack()
+
+
+# ---- private: active session in, no commit out -----------------------------------------------
+def _user_is_suspended(user_id: str) -> bool:
+    """Stand-in for a real lookup (the demo has no users table): the `!suspended` suffix marks one."""
+    return user_id.endswith("!suspended")
+
+
+async def _insert_order(user_id: str, amount: int, session: AsyncSession) -> OrderResponse:
+    row = OrderRow(user_id=user_id, amount=amount)
+    session.add(row)
+    await session.flush()  # the row gets its id here; nothing is committed yet
+    return OrderResponse(id=str(row.id), user_id=user_id, amount=amount, status="created")
+
+
+def _add_outbox(event: OrderCreatedEvent, session: AsyncSession) -> None:
+    """Record the event in the same transaction as the change it reports (transactional outbox)."""
+    session.add(OutboxRow(event_type=OUTBOX_EVENT, payload=event.model_dump_json(by_alias=True)))
+
+
+async def _is_processed(order_id: UUID, session: AsyncSession) -> bool:
+    status = await session.scalar(select(OrderRow.status).where(OrderRow.id == order_id))
+    return status == PROCESSED
+
+
+async def _mark_processed(order_id: UUID, session: AsyncSession) -> None:
+    row = await session.get(OrderRow, order_id)
+    if row is None:
+        raise OrderNotFoundError(f"order {order_id} does not exist")
+    row.status = PROCESSED

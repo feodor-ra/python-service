@@ -94,7 +94,7 @@ def test_alembic_config_points_into_the_package() -> None:
 
 
 def test_disabled_is_the_single_off_branch() -> None:
-    assert Disabled().enable is False
+    assert Disabled(enable=False).enable is False
 
 
 def test_main_registers_every_command_and_runs(monkeypatch: pytest.MonkeyPatch) -> None:

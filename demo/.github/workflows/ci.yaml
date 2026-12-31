@@ -25,3 +25,12 @@ jobs:
           uv venv --python 3.14
           uv pip install "$wheel"
           .venv/bin/orders --help
+          cat > configuration.yaml <<'YAML'
+          api: {host: localhost, port: 8000}
+          database: {enable: true, type: sqlite, path: orders.db}
+          nats: {enable: false}
+          log_level: info
+          readiness_timeout: PT2S
+          YAML
+          .venv/bin/orders migrate
+          test -s "$tmp/orders.db"

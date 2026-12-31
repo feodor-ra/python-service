@@ -80,7 +80,7 @@ async def test_readiness_reports_a_failed_broker(override_settings, make_setting
 
 
 async def test_readiness_treats_a_timeout_as_failure(override_settings, make_settings) -> None:
-    override_settings(make_settings(readinessTimeoutSeconds=0.05))
+    override_settings(make_settings(readiness_timeout="PT0.05S"))
     app = build_application(make_settings(), broker=_broker(slow=True))[0]
     async with app.start_lifespan_context():
         status, body = await _request(app, "/health/ready")

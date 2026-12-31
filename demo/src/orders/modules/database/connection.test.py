@@ -7,17 +7,18 @@ from orders.modules.settings import PostgresDatabaseSettings, SQLiteDatabaseSett
 
 
 def test_sqlite_url_keeps_the_path() -> None:
-    assert get_url(SQLiteDatabaseSettings(enable=True, path=Path(":memory:"))).database == ":memory:"
+    assert get_url(SQLiteDatabaseSettings(enable=True, type="sqlite", path=Path(":memory:"))).database == ":memory:"
 
 
 def test_sqlite_url_for_a_file_path_keeps_the_path(tmp_path: Path) -> None:
-    settings = SQLiteDatabaseSettings(enable=True, path=tmp_path / "app.db")
+    settings = SQLiteDatabaseSettings(enable=True, type="sqlite", path=tmp_path / "app.db")
     assert get_url(settings).database == str(tmp_path / "app.db")
 
 
 def test_postgres_url_keeps_password_out_of_the_default_rendering() -> None:
     settings = PostgresDatabaseSettings(
         enable=True,
+        type="postgres",
         host="db",
         port=5432,
         user="orders",
@@ -31,7 +32,7 @@ def test_postgres_url_keeps_password_out_of_the_default_rendering() -> None:
 
 def test_extra_fields_are_rejected() -> None:
     with pytest.raises(ValueError, match="extra_forbidden"):
-        SQLiteDatabaseSettings(enable=True, path=Path("x.db"), host="unexpected")  # ty: ignore[unknown-argument]
+        SQLiteDatabaseSettings(enable=True, type="sqlite", path=Path("x.db"), host="unexpected")  # ty: ignore[unknown-argument]
 
 
 def test_database_section_helper_covers_every_shape(database_section) -> None:
@@ -46,7 +47,7 @@ async def test_open_session_factory_for_a_file_path_creates_tables(tmp_path: Pat
     from orders.modules.database import open_session_factory
 
     async with (
-        open_session_factory(SQLiteDatabaseSettings(enable=True, path=tmp_path / "app.db")) as factory,
+        open_session_factory(SQLiteDatabaseSettings(enable=True, type="sqlite", path=tmp_path / "app.db")) as factory,
         factory() as session,
     ):
         assert (await session.execute(text("SELECT 1"))).scalar_one() == 1

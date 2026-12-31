@@ -5,6 +5,8 @@ integrations this process uses, in parallel under one deadline; external HTTP in
 not probed. Readiness reports; it never pauses anything by itself.
 """
 
+from datetime import timedelta
+
 from fastapi import APIRouter, Response
 from sqlalchemy import text
 
@@ -19,7 +21,7 @@ async def check_database(session_factory: AsyncSessionFactory) -> None:
         await session.execute(text("SELECT 1"))
 
 
-async def readiness(response: Response, deadline: float, checks: dict[str, Probe]) -> ProbeResult:
+async def readiness(response: Response, deadline: timedelta, checks: dict[str, Probe]) -> ProbeResult:
     """Run the probes in parallel under one deadline; report 503 with the failed names."""
     code, body = await run_probes(checks, deadline)
     response.status_code = code
@@ -42,13 +44,13 @@ def build_health_router(*, database_enabled: bool) -> APIRouter:
             response: Response, settings: SettingsDependency, session_factory: SessionFactory
         ) -> ProbeResult:
             return await readiness(
-                response, settings.readiness_timeout_seconds, {"database": lambda: check_database(session_factory)}
+                response, settings.readiness_timeout, {"database": lambda: check_database(session_factory)}
             )
 
     else:
 
         @router.get("/health/ready", summary="Readiness")
         async def ready_without_database(response: Response, settings: SettingsDependency) -> ProbeResult:
-            return await readiness(response, settings.readiness_timeout_seconds, {})
+            return await readiness(response, settings.readiness_timeout, {})
 
     return router
