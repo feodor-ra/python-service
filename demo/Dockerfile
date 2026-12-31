@@ -46,6 +46,10 @@ USER 10001:10001
 # import-linter, coverage, pre-commit); production keeps its root-owned read-only tree.
 FROM runtime AS development
 USER root
+# `just` runs the same recipes as on the host and they call `uv`: bash comes from apk (version pinned
+# by the base image's Alpine release), uv is the same digest-pinned binary the builders used.
+RUN apk add --no-cache bash just
+COPY --from=uv /usr/local/bin/uv /usr/local/bin/uvx /usr/local/bin/
 COPY --from=builder-dev /app/.venv /app/.venv
 COPY pyproject.toml uv.lock conftest.py Justfile pre-commit-config.yaml configuration.default.yaml ./
 COPY src/ src/

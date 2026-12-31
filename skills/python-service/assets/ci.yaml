@@ -47,13 +47,12 @@ jobs:
             test ! -d /app/src
             for tool in ruff ty pytest pre-commit lint-imports; do command -v "$tool" >/dev/null && exit 1 || true; done'
           docker run --rm orders:production --help
-      - name: Development image runs the toolchain and the tests on its own defaults
+      - name: Development image runs the Justfile recipes and the tests on its own defaults
         run: |
           docker run --rm --entrypoint sh orders:development -c '
             test -n "$(find /app/src -name "*.test.py")"
             test -e /app/conftest.py && test -e /app/configuration.default.yaml
-            ruff format --check . && ruff check --no-fix . && ty check && lint-imports
-            pytest -n 2 -q'
+            just --version && just lint && just test'
           docker run --rm orders:development migrate
           docker run --rm orders:development --help
           docker compose config --quiet
