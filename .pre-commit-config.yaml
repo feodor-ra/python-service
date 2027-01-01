@@ -1,0 +1,27 @@
+# Hooks of THIS repository. pre-commit runs every hook from the repository root, while the tools' project
+# root (pyproject.toml, .venv, per-file-ignores) is the reference service directory; `cd` in the entry puts
+# each tool where `just lint` runs it. The reference's own `pre-commit-config.yaml` stays the template a
+# new service receives — identical to skills/python-service/assets/pre-commit-config.yaml.
+files: ^skills/python-service/reference/
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.8
+    hooks:
+      - id: ruff-check
+        name: ruff check (reference)
+        entry: bash -c 'cd skills/python-service/reference && ruff check --no-fix .'
+        pass_filenames: false
+        language: system
+      - id: ruff-format
+        name: ruff format (reference)
+        entry: bash -c 'cd skills/python-service/reference && ruff format --check .'
+        pass_filenames: false
+        language: system
+  - repo: https://github.com/astral-sh/ty-pre-commit
+    rev: v1.5.0
+    hooks:
+      - id: ty
+        name: ty (reference)
+        entry: bash -c 'cd skills/python-service/reference && ty check'
+        pass_filenames: false
+        language: system

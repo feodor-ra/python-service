@@ -17,4 +17,6 @@ ln -s "$PWD/python-service/skills/python-service" "$HOME/.freehand/skills/python
 
 ## Эталонный сервис
 
-Каталог `demo/` — полный эталонный сервис `orders` (FastAPI + FastStream + Alembic), сверяемый с правилами скилла: 100% покрытия строк и ветвей production-кода, зелёные Ruff/`ty`/Import Linter, проверенные wheel и Docker-образ. Для локального запуска используй `demo/` как рабочий каталог. Используй сервис как живой пример размещений и тестов; его ограничения описаны в `demo/AGENTS.md` (Core NATS, нет outbox-раннера).
+Каталог `skills/python-service/reference/` — полный эталонный сервис `orders` (FastAPI + FastStream + Alembic), живущий внутри скилла: агенты сверяют с ним правила, люди — запускают его локально из этого каталога. 100% покрытия строк и ветвей production-кода, зелёные Ruff/`ty`/Import Linter, проверенные wheel и Docker-образ; ограничения описаны в его `AGENTS.md` (Core NATS, нет outbox-раннера).
+
+Сервис, создаваемый по скиллу, берёт CI и хуки из шаблонов `skills/python-service/assets/` — они рассчитаны на сервис в корне репозитория. В этом репозитории эталон вложен, поэтому его рабочие проверки лежат в корне: [CI](.github/workflows/reference.yaml) и [хуки](.pre-commit-config.yaml) (`uv run --project skills/python-service/reference --locked pre-commit run --all-files`); оба переходят в каталог эталона перед запуском инструментов.

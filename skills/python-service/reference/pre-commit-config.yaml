@@ -1,4 +1,3 @@
-files: ^demo/
 repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.17.8
@@ -12,4 +11,4 @@ repos:
     rev: v1.5.0
     hooks:
       - id: ty
-        args: [--locked, --directory=demo]
+        args: [--locked]
