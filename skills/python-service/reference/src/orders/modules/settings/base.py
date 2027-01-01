@@ -19,6 +19,10 @@ class Integration[Enable: bool](BaseSettingsModel):
 
 
 class Disabled(Integration[Literal[False]]):
-    """The single `off` branch shared by every integration section; it ignores leftover keys."""
+    """The single `off` branch shared by every integration section.
+
+    `extra="ignore"` lets a section be switched off while its other keys stay in YAML or env;
+    the enabled models keep `extra="forbid"` through `BaseSettingsModel`.
+    """
 
     model_config = ConfigDict(extra="ignore")

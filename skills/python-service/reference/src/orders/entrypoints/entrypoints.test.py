@@ -12,14 +12,13 @@ from orders.modules.settings import Disabled, PostgresDatabaseSettings, Settings
 from . import fastapi as serve_module
 from . import faststream as consume_module
 from . import migrate as migrate_module
-from .typer import app
+from .typer import app, register_commands
 
 runner = CliRunner()
 
 
 def _invoke(args: list[str]) -> Result:
-    from orders.entrypoints import fastapi, faststream, migrate  # ruff: ignore[unused-import]  # registers the commands, as `main` does
-
+    register_commands()  # what `main()` does before running the CLI
     result: Result = runner.invoke(app, args)
     return result
 
@@ -114,14 +113,17 @@ def test_disabled_is_the_single_off_branch() -> None:
     assert Disabled(enable=False).enable is False
 
 
-def test_main_registers_every_command_and_runs(monkeypatch: pytest.MonkeyPatch) -> None:
-    """`main()` is the console-script target: it imports the command modules, then runs Typer."""
+def test_main_registers_every_command_once_and_runs(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`main()` is the console-script target: it registers every command, then runs Typer."""
     from orders.entrypoints import typer as typer_module
 
     ran: list[str] = []
-    monkeypatch.setattr(typer_module, "app", lambda: ran.append("app"))  # the module-level name `main` uses
+    monkeypatch.setattr(typer_module.app, "registered_commands", [])
+    monkeypatch.setattr(type(typer_module.app), "__call__", lambda *_args, **_kwargs: ran.append("app"))
     typer_module.main()
+    typer_module.register_commands()  # idempotent: a second registration adds nothing
     assert ran == ["app"]
+    assert [command.name for command in typer_module.app.registered_commands] == ["serve", "consume", "migrate"]
 
 
 def test_consume_launches_uvicorn_with_settings(

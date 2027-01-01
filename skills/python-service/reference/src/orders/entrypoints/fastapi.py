@@ -12,10 +12,7 @@ from uvicorn import run
 from orders.dependencies.settings import get_settings
 from orders.infra.fastapi.application import build_application
 
-from .typer import app
 
-
-@app.command()
 def serve(debug: Annotated[bool, Option("--debug")] = False) -> None:
     settings = get_settings()
     if not settings.database.enable:

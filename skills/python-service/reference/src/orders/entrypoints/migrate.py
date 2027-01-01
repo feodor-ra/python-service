@@ -13,8 +13,6 @@ from typer import Option
 
 from orders.dependencies.settings import get_settings
 
-from .typer import app
-
 
 def alembic_config() -> Config:
     config = Config()
@@ -22,7 +20,6 @@ def alembic_config() -> Config:
     return config
 
 
-@app.command()
 def migrate(
     downgrade: Annotated[bool, Option("--downgrade", help="Roll back to base instead of upgrading.")] = False,
 ) -> None:

@@ -80,7 +80,6 @@ ignore = [
 "*.test.py" = [
     "ANN", "PT", "assert",
     "invalid-module-name",       # the dotted `<module>.test.py` name is the skill's convention
-
     "unused-function-parameter",
     "import-private-name", "private-member-access",
     "magic-value-comparison",

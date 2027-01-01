@@ -10,10 +10,7 @@ from uvicorn import run
 from orders.dependencies.settings import get_settings
 from orders.infra.faststream.application import build_application
 
-from .typer import app
 
-
-@app.command()
 def consume() -> None:
     settings = get_settings()
     disabled = [
