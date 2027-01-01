@@ -1,74 +1,70 @@
-# Слои и направление импортов
+# Layers and import direction
 
 ```text
 <repo>/
-├── AGENTS.md                       # Предметная область, роли процессов и правило применять python-service
-├── docs/<name>.md                  # Подробное описание домена, сложности или обработки (см. ниже)
-├── conftest.py                     # Общие фикстуры
+├── AGENTS.md                       # Domain, process roles, and when to use python-service
+├── docs/<name>.md                  # Details about one domain or processing flow
+├── conftest.py                     # Shared fixtures
 ├── pyproject.toml / uv.lock / .python-version
 ├── Justfile / Dockerfile / compose.yaml / .dockerignore
 ├── .gitignore / .pre-commit-config.yaml / .github/workflows/
-├── configuration.default.yaml / configuration.yaml  # Источники настроек (см. settings-di.md)
+├── configuration.default.yaml / configuration.yaml  # Settings sources (see settings-di.md)
 └── src/<service>/
     ├── __init__.py
     ├── entrypoints/
-    │   ├── typer.py                 # Один Typer, установленный console script
-    │   ├── <provider>.py            # Команда запуска, например serve / consume / outbox
-    │   └── migrate.py               # Команда Alembic, если есть БД
+    │   ├── typer.py                 # One Typer app exposed as a console script
+    │   ├── <provider>.py            # Process command: serve, consume, outbox, etc.
+    │   └── migrate.py               # Alembic command, if there is a database
     ├── dependencies/
-    │   ├── settings.py              # Общая функция чтения, один lifespan-алиас
-    │   ├── domain.py                # Сборка общих DI-алиасов, если нужно несколько провайдеров
-    │   └── <provider>/              # Маркеры DI, ресурсные фабрики, startup / cleanup
+    │   ├── settings.py              # Shared loader and one lifespan alias
+    │   ├── domain.py                # DI aliases shared by multiple providers
+    │   └── <provider>/              # DI markers, resource factories, startup and cleanup
     ├── infra/<provider>/
-    │   ├── application.py          # Фабрика провайдера
-    │   └── …                       # Роутеры / подписки, обработчики ошибок, health
+    │   ├── application.py          # Provider factory
+    │   └── …                       # Routes, subscriptions, error handlers, health
     ├── services/
-    │   ├── <scenario>.py            # Публичные сценарии, приватные операции и DTO
-    │   └── <scenario>.test.py       # Тест одноимённого модуля
+    │   ├── <scenario>.py            # Public use cases, private operations, DTOs
+    │   └── <scenario>.test.py       # Tests for the adjacent module
     ├── domain/
-    │   ├── <topic>.py               # Pydantic-контракты, Annotated, события и Protocol
-    │   └── errors/                  # Ошибки по предметным областям
+    │   ├── <topic>.py               # Pydantic contracts, Annotated, events, Protocol
+    │   └── errors/                  # Errors by domain topic
     └── modules/
-        ├── settings/               # BaseSettings, источники, модели секций
-        ├── database/               # SQLAlchemy: движок, сессии, модели, migrations/
-        └── <integration>/          # Тип клиента, фабрика и технические операции
+        ├── settings/               # BaseSettings, sources, section models
+        ├── database/               # SQLAlchemy: engine, sessions, models, migrations/
+        └── <integration>/          # Client type, factory, and technical operations
 ```
 
-`<provider>` по умолчанию — имя технологии (`fastapi`, `faststream`); при нескольких провайдерах одной технологии используй имена по назначению. Имя совпадает в `entrypoints`, `dependencies`, `infra`. Outbox — отдельная роль с собственным именем. Не создавай пустые ветви «для полноты дерева». `__init__.py` оставляй пустым либо используй для явных реэкспортов. Отдельных `entities/`, верхнеуровневого `errors/`, `services/handlers/` и корневого `tests/` нет.
+Name `<provider>` after the technology (`fastapi`, `faststream`) by default; use role names for multiple providers of the same technology. Match names across `entrypoints`, `dependencies`, and `infra`. Outbox has its own role and name. Create directories only when used. Keep `__init__.py` empty or use explicit re-exports. The layout has no `entities/`, top-level `errors/`, `services/handlers/`, or root `tests/`.
 
-| Откуда | Разрешённые прямые импорты других внутренних слоёв |
+| From | Allowed direct imports from other internal layers |
 |---|---|
 | `entrypoints` | `dependencies`, `infra`, `services`, `domain`, `modules` |
 | `infra` | `dependencies`, `services`, `domain`, `modules` |
 | `services` | `dependencies`, `domain`, `modules` |
 | `dependencies` | `domain`, `modules` |
 | `modules` | `domain` |
-| `domain` | Ни одного |
+| `domain` | None |
 
-Проверяй граф прямых импортов с Import Linter; матрица не запрещает допустимый транзитивный доступ. Дополнительное правило ревизий Alembic — в [справочнике по БД](persistence.md). `domain` может использовать внешние библиотеки для контрактов, в частности Pydantic и `fastapi-typed-errors`: «без внутренних импортов» не означает «только stdlib».
+Use Import Linter for direct imports; the matrix allows transitive access through valid edges. See [persistence](persistence.md) for the additional Alembic revision rule. `domain` can use external contract libraries such as Pydantic and `fastapi-typed-errors`.
 
-## Куда класть новый код
+## Where code belongs
 
-- **`entrypoints`** читает базовые настройки, проверяет обязательные интеграции до открытия ресурсов, строит приложение и запускает Uvicorn, consumer, outbox или разовую команду. Подкоманды в отдельных файлах импортируют общий `Typer` из `typer.py`; console script вызывает функцию, которая регистрирует все подкоманды до вызова `app()` (например, явным импортом модулей команд внутри `main`). Не регистрируй их по плавающему обходу файлов.
-- **`dependencies`** связывает настройки с жизненным циклом БД, Redis, шины и других ресурсов. Функции можно вызывать напрямую; DI-метаданные здесь, а не в технических клиентах. Слой не запускает бизнес-сценарии.
-- **`infra`** собирает провайдер из уже прочитанных настроек. Одна фабрика для продакшна и тестов. Регистрирует маршруты и подписки, настраивает схемы и перехватчики, делегирует сценариям. Исключение на границе — техническая обработка того, что вообще не дошло до сценария (например, битое сообщение).
-- **`services`** — модульные функции, а не классы сервисов. Публичные функции принимают простые значения, доменные Pydantic-модели и явно типизированные ресурсы, в том числе алиасы из `dependencies`. Возвращают публичную модель либо простой ответ. Приватные функции не импортируются вышестоящими слоями. Активная сессия передаётся явно операциям внутри транзакционного сценария. Переиспользуй обычный прямой вызов, без DI-контейнера в бизнес-коде.
-- **`domain`** определяет входы, выходы, события, протоколы и ошибки. Правила публичных моделей — в [справочнике по границам](providers.md#публичные-payload-модели). Привязку DI не помещай сюда. `Annotated` для публичной схемы держи вместе с её типом; если транспортные метаданные двух провайдеров конфликтуют, используй описанную в [DI](settings-di.md) явную точку входа.
-- **`modules`** реализует внешние операции и соединения, не принимает бизнес-решений. Используй `httpx2.AsyncClient` и отдельный `NewType` для каждой HTTP-интеграции. Функции клиента принимают этот тип; wire-модели запросов и ответов живут рядом с клиентом. ORM-модели здесь, публичные API-модели — в `domain`. Не вводи универсальные репозитории только ради обёртки над ORM.
+- **`entrypoints`** loads settings, checks required integrations before opening resources, assembles the app, and starts Uvicorn, a consumer, outbox, or a one-shot command. Command modules import the shared `Typer` app from `typer.py`. The console script calls a function that registers every command before calling `app()`, for example via explicit imports in `main`. Use explicit registration rather than filesystem discovery.
+- **`dependencies`** binds settings to database, Redis, broker, and other resource lifecycles. Functions are directly callable; DI metadata lives here, not in integration clients. This layer does not run use cases.
+- **`infra`** builds a provider from loaded settings. Use one factory for production and tests. Register routes, subscriptions, schemas, and interceptors here, and delegate to use cases. Handle failures here when they never reach the use case, such as malformed messages.
+- **`services`** uses module functions, not service classes. Public functions take simple values, domain Pydantic models, and explicitly typed resources, including aliases from `dependencies`. Return public models or simple values. Other layers call public functions; transactional use cases pass the active session explicitly to nested operations. Reuse via direct calls rather than a DI container in business code.
+- **`domain`** defines inputs, outputs, events, protocols, and errors. See [public models](providers.md#public-payload-models). Keep DI bindings out of this layer. Keep `Annotated` for a public schema next to its type; when providers' transport metadata conflicts, use the explicit entrypoint described in [DI](settings-di.md).
+- **`modules`** owns external operations and connections, not business decisions. Use `httpx2.AsyncClient` and a separate `NewType` for each HTTP integration. Client functions take that type; wire models live beside the client. Keep ORM models here and public API models in `domain`. Use the ORM directly rather than adding generic repositories that only wrap it.
 
-## AGENTS.md и docs
+## AGENTS.md and docs
 
-`AGENTS.md` сервиса — самообучаемый: он отражает сервис на текущий коммит. Новый домен, сложная функция или новая обработка, появившиеся за работу, попадают туда в той же правке, что и код. Возвращайся к нему в конце каждой задачи с вопросом «что теперь агенту нужно знать об этом сервисе, чего не было раньше?» — и записывай ответ по иерархии ниже. `AGENTS.md` читается при каждом запуске агента, поэтому держи его коротким: то, что можно найти в коде, `pyproject.toml` или `--help`, он не повторяет.
+Keep the service's `AGENTS.md` current with the code. At the end of each task, capture what the next agent needs to know that it could not infer from the previous revision. Keep it short; leave facts readily available in code, `pyproject.toml`, or `--help` there.
 
-Пиши оба файла скиллом `writing-for-agents`. Разделение между ними:
+- **`AGENTS.md`:** Always-needed context: purpose, process roles and required integrations, domain terms and boundaries, layer ownership, invariants, and pointers to detailed docs. Write domain workflows as steps with completion criteria (e.g., update the transition rules when adding an order status).
+- **`docs/<name>.md`:** One topic per file: data schemas, state machines, algorithms, rationale, integration contracts, and edge cases. Name files by topic (`order-lifecycle.md`, `outbox-delivery.md`). In `AGENTS.md`, describe what each file covers and when to open it.
 
-- **`AGENTS.md`** — то, что агенту нужно на каждой задаче: назначение сервиса, роли процессов и обязательные интеграции, предметная область на уровне терминов, границы доменов и их место в слоях, инварианты и правила, за соблюдением которых нужно следить при любом изменении, а также указатели на `docs/<name>.md`. Если для домена есть свой порядок работы (например, «при добавлении статуса заказа обнови и машину переходов»), держи его здесь как шаги с критериями завершения.
-- **`docs/<name>.md`** — подробное техническое описание одного предмета: схемы данных, машины состояний, алгоритмы, причины выбора, контракты интеграций, разбор крайних случаев. Один файл — один предмет, имя — по предмету (`order-lifecycle.md`, `outbox-delivery.md`). В `AGENTS.md` оставь на него указатель с условием обращения: что в файле и при каких задачах его открывать; тогда подробности загружаются только тогда, когда нужны.
+## Python member order
 
-Шаг завершён, когда каждое добавление этой задачи можно найти в `AGENTS.md` или по указателю из него, а устаревшие утверждения — исправлены или удалены: `AGENTS.md`, в котором написано одно, а в коде другое, хуже пустого.
+In modules and classes: public constants, private constants, public classes, public functions, private classes, private functions. Annotated class fields are part of the declaration, not constants; leave ORM columns, `model_config`, and Pydantic fields in place. Put `__all__` immediately after imports. Keep aliases that refer to a local definition (`SettingsDependency`, `AckDepends`, `DatabaseSettings`) beside that definition rather than in the constants block. Define names before they are used at runtime.
 
-## Порядок элементов в Python-файле
-
-Внутри модуля и внутри тела класса держи один порядок: публичные константы, приватные константы, публичные классы, публичные функции, приватные классы, приватные функции. Аннотированные поля класса — часть объявления класса, а не константы: столбцы ORM, `model_config` и поля Pydantic-моделей остаются на своём месте. `__all__` относится к публичным константам и стоит сразу после импортов. Алиас (`Annotated[...]` или `type X = ...`), ссылающийся на класс или функцию своего модуля (`SettingsDependency`, `AckDepends`, `DatabaseSettings`), — часть интерфейса этого определения: держи его рядом с определяемой сущностью, а не в блоке констант. Проверяй порядок по этому правилу, а не по позиции в файле. Конец файла — не место для определения, которое нужно раньше: в Python имя должно быть определено до использования в момент выполнения.
-
-Для нового прикладного кода применяй функции, явные аргументы и современные типы: PEP 695 (`class Model[T]`, `def f[T](...)`, `type Alias = ...`), `Protocol`, `NewType`, сужение по конкретному классу или дискриминатору. `TypedDict` — только для внутренних ORM-структур, например словаря полей проекции, который код сам собирает из типизированных ORM-значений: ключи и типы фиксированы при написании, корректность проверяет `ty`, а runtime-валидация лишь добавила бы накладные расходы. Всё, что пересекает границу процесса (HTTP, брокер, health), описывай [публичными моделями](providers.md#публичные-payload-модели). Классы нужны там, где задают структуру данных или контракт библиотеки; не вводи наследование и dunder-методы для скрытой прикладной оркестрации. Метод, переопределяющий метод базового класса (в том числе `settings_customise_sources`, `__call__` источника настроек), помечай `@override` из `typing`: `ty` в режиме `all = "error"` требует этого (см. [инструменты](tooling.md#исправление-ошибок-ty)). Алиасы с runtime-метаданными провайдеров проверяй при регистрации маршрута и подписки: если форма `type Alias = Annotated[...]` не разворачивается библиотекой, используй `Alias = Annotated[...]` именно на этой границе. Алиас, объявленный через `type`, не является классом для `isinstance()` или `case Alias()`.
+Use functions, explicit arguments, and modern types in new application code: PEP 695 (`class Model[T]`, `def f[T](...)`, `type Alias = ...`), `Protocol`, `NewType`, and narrowing by concrete class or discriminator. Reserve `TypedDict` for internal ORM structures such as a projection built from typed ORM values: `ty` checks the fixed keys and types without runtime validation. Use [public models](providers.md#public-payload-models) across process boundaries, including health. Use classes for data structures and library contracts, not hidden orchestration through inheritance or dunder methods. Mark overrides (including `settings_customise_sources` and settings-source `__call__`) with `typing.override`; see [ty fixes](tooling.md#fixing-ty-errors). Verify runtime aliases at route and subscription registration. If the provider cannot unwrap `type Alias = Annotated[...]`, use `Alias = Annotated[...]` at that boundary. A `type` alias is not a class for `isinstance()` or `case Alias()`.

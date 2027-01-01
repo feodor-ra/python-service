@@ -1,27 +1,11 @@
-# Инструкции сервиса `orders`
+# `orders` service instructions
 
-Это эталонная реализация стандарта `python-service`: HTTP API на FastAPI, consumer на FastStream и Alembic-миграции в одном устанавливаемом пакете. Назначение — быть живой сверкой правил скилла, а не production-шаблоном: переноси решения по одному, а не каталог целиком.
+This runnable FastAPI, FastStream, and Alembic example demonstrates `python-service` in one installable package. Adapt individual patterns rather than copying it as a production template.
 
-- Роли процессов: `orders serve` (HTTP), `orders consume` (сообщения + health), `orders migrate`
-  (разовая команда). Отдельного outbox-раннера здесь нет: `OutboxRow` пишется в одной транзакции с
-  заказом, но публикация не реализована — правила публикации читай в скилле.
-- Обязательные интеграции: `serve` — БД; `consume` — БД и NATS. Transport — Core NATS без durable
-  redelivery; контракт `ack`/`reject` проверяется шпионами, а не реальным брокером.
-- Этот каталог — эталон скилла `python-service` (`../SKILL.md`), а не самостоятельный проект: агенты
-  сверяют с ним правила, люди запускают его отсюда. При любой разработке здесь применяй скилл.
-  Изменение правила скилла, затрагивающее эталон, сопровождай правкой здесь и прогоном
-  `just lint test build` из этого каталога.
-- `pre-commit-config.yaml` здесь — шаблон, который получает новый сервис (тот же, что
-  `../assets/pre-commit-config.yaml`); держи их идентичными. Он рассчитан на запуск из корня
-  сервиса, а в этом репозитории корень другой, поэтому рабочие хуки лежат в `.pre-commit-config.yaml`
-  корня репозитория и запускаются оттуда: `uv run --project skills/python-service/reference
-  --locked pre-commit run --all-files`.
-- Тесты лежат рядом с кодом как `<module>.test.py`, собираются `pytest-dotted`; общие
-  фикстуры — в корневом `conftest.py`. Внешние сервисы не нужны.
-- Этот `AGENTS.md` — самообучаемый: отражает сервис на текущий коммит. Новый домен, сложная
-  функция или новая обработка попадают сюда в той же правке, что и код. Подробное техническое
-  описание одного предмета — в `docs/<name>.md` (один файл — один предмет), а здесь остаётся
-  указатель с условием обращения. Оба файла пиши скиллом `writing-for-agents`; правила
-  ведения — в [справочнике по архитектуре](../references/architecture.md#agentsmd-и-docs).
-  Сейчас `docs/` нет: единственная сложная обработка — запись `OutboxRow` в одной транзакции
-  с заказом, и она описана в скилле ([Хранение и outbox](../references/persistence.md)).
+- Process roles: `orders serve` (HTTP), `orders consume` (messages and health), and `orders migrate` (one-shot). There is no outbox runner: the service writes `OutboxRow` in the order transaction but does not publish it. Read the skill for publication rules.
+- Required integrations: a database for `serve`; a database and NATS for `consume`. Core NATS has no durable redelivery. Spies verify the `ack`/`reject` contract, not a live broker.
+- Apply [`python-service`](../SKILL.md) to changes here. When a skill rule affects this example, update the example and run `just lint test build` from this directory.
+- Documentation language: English for `README.md`, docstrings, and other service documentation, including later changes.
+- Keep `pre-commit-config.yaml` identical to `../assets/pre-commit-config.yaml`. It is a template for services at their repository root. For this nested example, run the working hooks from the repository root: `uv run --project skills/python-service/reference --locked pre-commit run --all-files`.
+- Tests are colocated as `<module>.test.py` and collected by `pytest-dotted`. Shared fixtures live in `conftest.py`; no external services are required.
+- Keep this file current using [AGENTS.md and docs](../references/architecture.md#agentsmd-and-docs). There is no `docs/` directory yet: the main processing rule, writing `OutboxRow` in the order transaction, is covered in [Persistence and outbox](../references/persistence.md).

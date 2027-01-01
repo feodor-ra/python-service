@@ -20,6 +20,6 @@ SESSION_FACTORY_CONTEXT_KEY = "session_factory"
 async def provide_sessions(settings: SettingsDependency) -> AsyncGenerator[AsyncSessionFactory]:
     """Own the engine for the whole application lifetime."""
     if not (database := settings.database).enable:
-        raise DatabaseDisabledError("Этот процесс требует базу данных")
+        raise DatabaseDisabledError("This process requires a database")
     async with open_session_factory(database) as factory:
         yield factory

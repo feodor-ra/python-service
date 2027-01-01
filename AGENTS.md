@@ -1,5 +1,5 @@
-# Инструкции репозитория
+# Repository instructions
 
-Здесь хранится `python-service`, скилл для агентов, которые разрабатывают Python-сервисы с HTTP, обработчиками сообщений и отдельным outbox-процессом. Это документация и переносимые ресурсы, не сервис для развёртывания.
+This repository contains `python-service`, an agent skill for Python services with HTTP APIs, message consumers, and a separate outbox process. It contains documentation and reusable assets, not a deployable service.
 
-Начинай с `skills/python-service/SKILL.md`. При изменении скилла применяй `writing-for-agents`: шаги и критерии завершения держи в `SKILL.md`, справочные правила — в одном тематическом файле. Не копируй одно правило в несколько справочников. Сверяй изменённый API библиотек через Context7; рабочие примеры запускай перед публикацией. Коммиты оформляй по Conventional Commits (`type(scope): subject` в императиве, нижний регистр, без точки; тело — при необходимости) и без трейлера ассистента.
+Start with `skills/python-service/SKILL.md`. Use `writing-for-agents` when editing the skill: keep steps and completion criteria in `SKILL.md` and each reference rule in one topic file. Verify changed library APIs with Context7 and run executable examples before publishing. Use Conventional Commits (`type(scope): subject`, imperative, lowercase, no period; add a body if needed). Omit assistant co-author trailers.

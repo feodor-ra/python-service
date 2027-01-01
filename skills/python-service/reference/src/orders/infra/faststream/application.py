@@ -25,7 +25,7 @@ GRACEFUL_TIMEOUT_SECONDS = 10.0
 def build_application(settings: Settings, *, broker: NatsBroker | None = None) -> tuple[AsgiFastStream, NatsBroker]:
     """Return the ASGI application and its broker. Tests pass a broker to wrap in memory."""
     if not settings.nats.enable:
-        raise DatabaseDisabledError("Consumer требует NATS")
+        raise DatabaseDisabledError("The consumer requires NATS")
     actual = broker if broker is not None else NatsBroker(settings.nats.url, graceful_timeout=GRACEFUL_TIMEOUT_SECONDS)
     register_subscribers(actual)
     context = ContextRepo()

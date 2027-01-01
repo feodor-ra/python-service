@@ -1,22 +1,22 @@
 # python-service
 
-Скилл для создания, развития и ревью Python-сервисов: HTTP API на FastAPI, обработчики сообщений на FastStream и отдельный провайдер transactional outbox. Скилл описывает архитектуру и критерии проверки, а не генерирует одинаковый набор файлов для всех проектов.
+An agent skill for creating, extending, and reviewing Python services with FastAPI HTTP APIs, FastStream consumers, and a separate transactional outbox provider. It defines architecture and verification criteria rather than generating the same scaffold for every project.
 
-## Подключение
+## Install
 
-Клонируйте приватный репозиторий с учётной записью, у которой есть доступ, и подключите каталог `skills/python-service` как Agent Skill. Например, для Freehand:
+Clone the private repository with an authorized account and register `skills/python-service` as an Agent Skill. For Freehand:
 
 ```bash
 git clone git@github.com:feodor-ra/python-service.git
 ln -s "$PWD/python-service/skills/python-service" "$HOME/.freehand/skills/python-service"
 ```
 
-Вызов: `/python-service`. Начните с [SKILL.md](skills/python-service/SKILL.md). Поддерживающие материалы хранятся рядом и нужны при установке.
+Invoke `/python-service` and start with [SKILL.md](skills/python-service/SKILL.md). Install the whole skill directory so its supporting files are available.
 
-Примеры в справочниках показывают отдельные решения, а не являются готовым приложением. `skills/python-service/assets/` содержит базовую конфигурацию инструментов. Сборку соседних тестов `<module>.test.py` обеспечивает отдельная тестовая зависимость [`pytest-dotted`](https://pypi.org/project/pytest-dotted/).
+The reference guides show individual techniques, not complete applications. `skills/python-service/assets/` provides tool configuration templates. The [`pytest-dotted`](https://pypi.org/project/pytest-dotted/) test dependency collects colocated `<module>.test.py` files.
 
-## Эталонный сервис
+## Reference service
 
-Каталог `skills/python-service/reference/` — полный эталонный сервис `orders` (FastAPI + FastStream + Alembic), живущий внутри скилла: агенты сверяют с ним правила, люди — запускают его локально из этого каталога. 100% покрытия строк и ветвей production-кода, зелёные Ruff/`ty`/Import Linter, проверенные wheel и Docker-образ; ограничения описаны в его `AGENTS.md` (Core NATS, нет outbox-раннера).
+[`skills/python-service/reference/`](skills/python-service/reference/) contains the complete `orders` example (FastAPI, FastStream, Alembic). Agents consult it when applying the skill; run it locally from that directory. It targets 100% application line and branch coverage, clean Ruff, `ty`, and Import Linter checks, and verified wheel and Docker builds. Its [AGENTS.md](skills/python-service/reference/AGENTS.md) describes its limits, including Core NATS and no outbox runner.
 
-Сервис, создаваемый по скиллу, берёт CI и хуки из шаблонов `skills/python-service/assets/` — они рассчитаны на сервис в корне репозитория. В этом репозитории эталон вложен, поэтому его рабочие проверки лежат в корне: [CI](.github/workflows/reference.yaml) и [хуки](.pre-commit-config.yaml) (`uv run --project skills/python-service/reference --locked pre-commit run --all-files`); оба переходят в каталог эталона перед запуском инструментов.
+The CI and hook templates in `assets/` assume the service is at the repository root. The nested example uses this repository's [CI](.github/workflows/reference.yaml) and [hooks](.pre-commit-config.yaml), which run tools from the reference directory. Run the hooks from the repository root with `uv run --project skills/python-service/reference --locked pre-commit run --all-files`.
