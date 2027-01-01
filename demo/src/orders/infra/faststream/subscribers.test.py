@@ -2,16 +2,14 @@
 the typed outcomes and a session factory directly. Binding to a real message is checked separately."""
 
 from unittest.mock import AsyncMock
-from uuid import UUID
 
 import pytest
 from faststream import AckPolicy
 from faststream.nats import NatsBroker
 from faststream.nats.subscriber import LogicSubscriber
 
-from orders.domain.orders import CreateOrderRequest, OrderCreatedEvent
+from orders.domain.orders import OrderCreatedEvent
 from orders.modules.database import AsyncSessionFactory
-from orders.services.orders import create_order
 
 from . import subscribers
 
@@ -22,9 +20,6 @@ async def _deliver(event: OrderCreatedEvent, session_factory: AsyncSessionFactor
     return ack, reject
 
 
-ZERO = str(UUID(int=0))
-
-
 class AckSpy:
     def __init__(self) -> None:
         self.calls = 0
@@ -33,21 +28,25 @@ class AckSpy:
         self.calls += 1
 
 
-async def test_handler_delegates_to_the_real_service_and_acks(session_factory: AsyncSessionFactory) -> None:
-    order = await create_order(CreateOrderRequest(user_id="u-1", amount=5), session_factory)
-    ack, reject = await _deliver(OrderCreatedEvent(order_id=order.id, user_id="u-1", amount=5), session_factory)
+async def test_handler_delegates_to_the_real_service_and_acks(
+    session_factory: AsyncSessionFactory,
+    event_for_persisted_order: OrderCreatedEvent,
+) -> None:
+    ack, reject = await _deliver(event_for_persisted_order, session_factory)
     assert ack.calls == 1
     reject.assert_not_awaited()
 
 
-async def test_handler_rejects_an_unknown_order(session_factory: AsyncSessionFactory) -> None:
-    ack, reject = await _deliver(OrderCreatedEvent(order_id=ZERO, user_id="u", amount=1), session_factory)
+async def test_handler_rejects_an_unknown_order(
+    session_factory: AsyncSessionFactory, order_created_event: OrderCreatedEvent
+) -> None:
+    ack, reject = await _deliver(order_created_event, session_factory)
     assert ack.calls == 0
-    reject.assert_awaited_once_with("order 00000000-0000-0000-0000-000000000000 does not exist")
+    reject.assert_awaited_once_with(f"order {order_created_event.order_id} does not exist")
 
 
 async def test_handler_does_not_acknowledge_an_unexpected_failure(
-    session_factory: AsyncSessionFactory, monkeypatch: pytest.MonkeyPatch
+    session_factory: AsyncSessionFactory, monkeypatch: pytest.MonkeyPatch, order_created_event: OrderCreatedEvent
 ) -> None:
     async def broken(*args: object, **kwargs: object) -> None:
         raise RuntimeError("database is down")
@@ -55,7 +54,7 @@ async def test_handler_does_not_acknowledge_an_unexpected_failure(
     monkeypatch.setattr(subscribers, "handle_order_created", broken)
     ack, reject = AckSpy(), AsyncMock()
     with pytest.raises(RuntimeError, match="database is down"):
-        await _deliver(OrderCreatedEvent(order_id=ZERO, user_id="u", amount=1), session_factory)
+        await _deliver(order_created_event, session_factory)
     assert ack.calls == 0 and reject.await_count == 0
 
 

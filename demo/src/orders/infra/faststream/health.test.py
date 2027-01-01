@@ -3,6 +3,8 @@ lifespan: the probes run against an in-memory SQLite database and a fake broker 
 same way production publishes them. The app is driven as an ASGI server would."""
 
 import asyncio
+from collections.abc import Callable
+from datetime import timedelta
 from json import loads
 from typing import Any
 from unittest.mock import AsyncMock
@@ -14,6 +16,7 @@ from faststream.nats import NatsBroker
 from orders.dependencies.database import SESSION_FACTORY_CONTEXT_KEY
 from orders.dependencies.faststream import BROKER_CONTEXT_KEY, SETTINGS_CONTEXT_KEY
 from orders.domain.errors.configuration import DatabaseDisabledError
+from orders.modules.settings import Disabled, Settings
 
 from .application import build_application
 from .health import health_routes
@@ -35,10 +38,10 @@ def _broker(*, healthy: bool = True, slow: bool = False) -> NatsBroker:
 
 
 @pytest.fixture
-def app(override_settings, make_settings) -> AsgiFastStream:
+def app(override_settings: Callable[[Settings], Settings], settings: Settings) -> AsgiFastStream:
     """A consumer app over the real lifespan; the broker's ping is replaced (no connection)."""
-    override_settings(make_settings())
-    app, _ = build_application(make_settings(), broker=_broker())
+    override_settings(settings)
+    app, _ = build_application(settings, broker=_broker())
     assert isinstance(app, AsgiFastStream)  # the factory returns `Unknown`: faststream's internals are untyped
     return app
 
@@ -74,34 +77,42 @@ async def test_readiness_reports_broker_and_database(app: AsgiFastStream) -> Non
     assert body["checks"] == ["broker", "database"]
 
 
-async def test_readiness_reports_a_failed_broker(override_settings, make_settings) -> None:
-    override_settings(make_settings())
-    app = build_application(make_settings(), broker=_broker(healthy=False))[0]
+async def test_readiness_reports_a_failed_broker(
+    override_settings: Callable[[Settings], Settings], settings: Settings
+) -> None:
+    override_settings(settings)
+    app = build_application(settings, broker=_broker(healthy=False))[0]
     async with app.start_lifespan_context():
         status, body = await _request(app, "/health/ready")
     assert status == 503 and body["failed"] == ["broker"]
 
 
-async def test_readiness_treats_a_timeout_as_failure(override_settings, make_settings) -> None:
-    override_settings(make_settings(readiness_timeout="PT0.05S"))
-    app = build_application(make_settings(), broker=_broker(slow=True))[0]
+async def test_readiness_treats_a_timeout_as_failure(
+    override_settings: Callable[[Settings], Settings], make_settings: Callable[..., Settings]
+) -> None:
+    settings = override_settings(make_settings(readiness_timeout=timedelta(milliseconds=50)))
+    app = build_application(settings, broker=_broker(slow=True))[0]
     async with app.start_lifespan_context():
         status, body = await _request(app, "/health/ready")
     assert status == 503 and body["failed"] == ["broker"]
 
 
-async def test_lifespan_rejects_a_disabled_database(override_settings, make_settings) -> None:
-    override_settings(make_settings(database={"enable": False}))
-    app = build_application(make_settings(), broker=_broker())[0]
+async def test_lifespan_rejects_a_disabled_database(
+    override_settings: Callable[[Settings], Settings], make_settings: Callable[..., Settings], disabled: Disabled
+) -> None:
+    settings = override_settings(make_settings(database=disabled))
+    app = build_application(settings, broker=_broker())[0]
     with pytest.raises(DatabaseDisabledError):
         async with app.start_lifespan_context():
             pass
 
 
-async def test_ready_without_a_published_factory_is_unavailable(override_settings, make_settings) -> None:
+async def test_ready_without_a_published_factory_is_unavailable(
+    override_settings: Callable[[Settings], Settings], settings: Settings
+) -> None:
     """A required resource disappearing is a readiness failure."""
-    override_settings(make_settings())
-    app = build_application(make_settings(), broker=_broker())[0]
+    override_settings(settings)
+    app = build_application(settings, broker=_broker())[0]
     async with app.start_lifespan_context():
         app.context.reset_global(SESSION_FACTORY_CONTEXT_KEY)  # as if no factory had been published
         assert await _request(app, "/health/ready") == (
@@ -110,21 +121,21 @@ async def test_ready_without_a_published_factory_is_unavailable(override_setting
         )
 
 
-async def test_readiness_is_unavailable_before_start_and_after_stop(app):
+async def test_readiness_is_unavailable_before_start_and_after_stop(app: AsgiFastStream):
     assert (await _request(app, "/health/ready"))[0] == 503
     async with app.start_lifespan_context():
         assert (await _request(app, "/health/ready"))[0] == 200
     assert (await _request(app, "/health/ready"))[0] == 503
 
 
-async def test_readiness_reports_a_missing_settings_resource(app):
+async def test_readiness_reports_a_missing_settings_resource(app: AsgiFastStream):
     async with app.start_lifespan_context():
         app.context.reset_global(SETTINGS_CONTEXT_KEY)
         status, body = await _request(app, "/health/ready")
     assert status == 503 and body["failed"] == ["settings"]
 
 
-async def test_readiness_reports_a_missing_broker_resource(app):
+async def test_readiness_reports_a_missing_broker_resource(app: AsgiFastStream):
     async with app.start_lifespan_context():
         app.context.reset_global(BROKER_CONTEXT_KEY)
         status, body = await _request(app, "/health/ready")

@@ -21,6 +21,8 @@
 
 # Development image only: tests, fixtures, defaults and tooling
 !conftest.py
+!factories/
+!factories/**
 !configuration.default.yaml
 !Justfile
 !pre-commit-config.yaml

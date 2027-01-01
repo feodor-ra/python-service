@@ -23,8 +23,9 @@ jobs:
           tmp=$(mktemp -d)
           cd "$tmp"
           uv venv --python 3.14
-          uv pip install "$wheel"
+          uv pip install --python .venv/bin/python "$wheel"
           .venv/bin/orders --help
+          .venv/bin/python -c 'from importlib.util import find_spec; assert all(find_spec(name) is None for name in ("factories", "faker", "polyfactory"))'
           cat > configuration.yaml <<'YAML'
           api: {host: localhost, port: 8000}
           database: {enable: true, type: sqlite, path: orders.db}
@@ -38,20 +39,24 @@ jobs:
         run: |
           docker build --target development -t orders:development .
           docker build --target production -t orders:production .
-      - name: Production image ships neither tests, sources, defaults nor development tooling
+      - name: Production image excludes test files and dependencies
         run: |
-          docker run --rm --entrypoint sh orders:production -c '
+          docker run --rm --entrypoint sh orders:production -ec '
             test -z "$(find /app -name "*.test.py")"
             test ! -e /app/conftest.py
             test ! -e /app/configuration.default.yaml
             test ! -d /app/src
+            test ! -e /app/factories
             for tool in ruff ty pytest pre-commit lint-imports; do command -v "$tool" >/dev/null && exit 1 || true; done'
+          docker run --rm --entrypoint python orders:production -c 'from importlib.util import find_spec; assert all(find_spec(name) is None for name in ("factories", "faker", "polyfactory"))'
           docker run --rm orders:production --help
       - name: Development image runs the Justfile recipes and the tests on its own defaults
         run: |
-          docker run --rm --entrypoint sh orders:development -c '
+          docker run --rm --entrypoint sh orders:development -ec '
             test -n "$(find /app/src -name "*.test.py")"
-            test -e /app/conftest.py && test -e /app/configuration.default.yaml
+            test -e /app/conftest.py
+            test -e /app/configuration.default.yaml
+            test -d /app/factories
             just --version && just lint && just test'
           docker run --rm orders:development migrate
           docker run --rm orders:development --help

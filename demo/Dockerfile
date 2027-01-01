@@ -32,7 +32,7 @@ USER 10001:10001
 ENTRYPOINT ["orders"]
 CMD ["serve"]
 
-# Production (the default target): only the venv. Tests, conftest, sources and the defaults file
+# Production: only the venv. Tests, conftest, sources and the defaults file
 # are explicitly removed so a future `.dockerignore` change cannot leak them silently.
 FROM runtime AS production
 COPY --from=builder --chown=10001:10001 /app/.venv /app/.venv
@@ -52,6 +52,7 @@ RUN apk add --no-cache bash just
 COPY --from=uv /usr/local/bin/uv /usr/local/bin/uvx /usr/local/bin/
 COPY --from=builder-dev /app/.venv /app/.venv
 COPY pyproject.toml uv.lock conftest.py Justfile pre-commit-config.yaml configuration.default.yaml ./
+COPY factories/ factories/
 COPY src/ src/
 RUN chown -R 10001:10001 /app
 ENV HOME=/app

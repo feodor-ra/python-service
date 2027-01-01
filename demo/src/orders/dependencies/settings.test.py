@@ -1,5 +1,6 @@
 """The settings dependency: one plain function, read every time it is called — no cache."""
 
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -17,7 +18,9 @@ def test_get_settings_reads_the_cascade_every_time(configuration_dir: Path) -> N
     assert first.log_level == second.log_level
 
 
-def test_override_settings_reaches_every_reader(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, make_settings) -> None:
+def test_override_settings_reaches_every_reader(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, make_settings: Callable[..., Settings]
+) -> None:
 
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(settings_dependency, "load_settings", lambda: make_settings(log_level="debug"))

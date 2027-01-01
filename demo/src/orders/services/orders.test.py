@@ -1,7 +1,6 @@
 """Service tests: module-level functions called with an explicit in-memory session factory."""
 
 import json
-from uuid import UUID
 
 import pytest
 from sqlalchemy import select
@@ -30,47 +29,56 @@ async def _outbox(session_factory: AsyncSessionFactory) -> list[OutboxRow]:
         return list((await session.scalars(select(OutboxRow))).all())
 
 
-async def test_create_order_writes_order_and_outbox_in_one_transaction(session_factory: AsyncSessionFactory) -> None:
-    order = await create_order(CreateOrderRequest(user_id="u-1", amount=5), session_factory)
+async def test_create_order_writes_order_and_outbox_in_one_transaction(
+    session_factory: AsyncSessionFactory, create_order_request: CreateOrderRequest
+) -> None:
+    order = await create_order(create_order_request, session_factory)
     assert order.status == "created"
     outbox = await _outbox(session_factory)
     assert len(outbox) == 1
     assert json.loads(outbox[0].payload)["orderId"] == order.id  # camelCase on the wire
 
 
-async def test_suspended_user_rolls_back_everything(session_factory: AsyncSessionFactory) -> None:
+async def test_suspended_user_rolls_back_everything(
+    session_factory: AsyncSessionFactory, suspended_order_request: CreateOrderRequest
+) -> None:
     with pytest.raises(UserSuspendedError):
-        await create_order(CreateOrderRequest(user_id="u!suspended", amount=5), session_factory)
+        await create_order(suspended_order_request, session_factory)
     assert await _outbox(session_factory) == []
     async with session_factory() as session:
         assert list((await session.scalars(select(OrderRow))).all()) == []
 
 
-async def test_handler_processes_once_and_acks_after_commit(session_factory: AsyncSessionFactory) -> None:
-    order = await create_order(CreateOrderRequest(user_id="u-1", amount=5), session_factory)
+async def test_handler_processes_order_and_acks(
+    session_factory: AsyncSessionFactory, persisted_order: OrderRow, event_for_persisted_order: OrderCreatedEvent
+) -> None:
     ack = AckSpy()
-    await handle_order_created(
-        OrderCreatedEvent(order_id=order.id, user_id="u-1", amount=5),
-        ack=ack,
-        reject=_reject,
-        session_factory=session_factory,
-    )
+    await handle_order_created(event_for_persisted_order, ack=ack, reject=_reject, session_factory=session_factory)
+
     async with session_factory() as session:
-        assert await session.scalar(select(OrderRow.status).where(OrderRow.id == UUID(order.id))) == "processed"
+        status = await session.scalar(select(OrderRow.status).where(OrderRow.id == persisted_order.id))
+    assert status == "processed"
     assert ack.calls == 1
 
 
-async def test_redelivery_is_idempotent(session_factory: AsyncSessionFactory) -> None:
-    order = await create_order(CreateOrderRequest(user_id="u-1", amount=5), session_factory)
+async def test_redelivery_is_idempotent(
+    session_factory: AsyncSessionFactory,
+    event_for_persisted_order: OrderCreatedEvent,
+    persisted_outbox_entry: OutboxRow,
+) -> None:
     ack = AckSpy()
-    event = OrderCreatedEvent(order_id=order.id, user_id="u-1", amount=5)
-    await handle_order_created(event, ack=ack, reject=_reject, session_factory=session_factory)
-    await handle_order_created(event, ack=ack, reject=_reject, session_factory=session_factory)
+    await handle_order_created(event_for_persisted_order, ack=ack, reject=_reject, session_factory=session_factory)
+    await handle_order_created(event_for_persisted_order, ack=ack, reject=_reject, session_factory=session_factory)
+
     assert ack.calls == 2
-    assert len(await _outbox(session_factory)) == 1
+    (entry,) = await _outbox(session_factory)
+    assert entry.id == persisted_outbox_entry.id
+    assert entry.payload == persisted_outbox_entry.payload
 
 
-async def test_unknown_order_is_rejected_and_never_acked(session_factory: AsyncSessionFactory) -> None:
+async def test_unknown_order_is_rejected_and_never_acked(
+    session_factory: AsyncSessionFactory, order_created_event: OrderCreatedEvent
+) -> None:
     ack = AckSpy()
     rejected: list[str] = []
 
@@ -78,13 +86,13 @@ async def test_unknown_order_is_rejected_and_never_acked(session_factory: AsyncS
         rejected.append(detail)
 
     await handle_order_created(
-        OrderCreatedEvent(order_id=str(UUID(int=0)), user_id="u-1", amount=5),
+        order_created_event,
         ack=ack,
         reject=reject,
         session_factory=session_factory,
     )
     assert ack.calls == 0
-    assert rejected == ["order 00000000-0000-0000-0000-000000000000 does not exist"]
+    assert rejected == [f"order {order_created_event.order_id} does not exist"]
 
 
 def test_request_model_accepts_camel_case_and_forbids_extra() -> None:
