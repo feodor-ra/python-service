@@ -15,6 +15,7 @@ from pydantic_settings import (
 )
 
 from .api import APISettings
+from .consumer import ConsumerSettings
 from .database import DatabaseSettings
 from .nats import NATSSection
 
@@ -35,6 +36,7 @@ class Settings(BaseSettings):
     )
 
     api: APISettings
+    consumer: ConsumerSettings
     database: DatabaseSettings
     nats: NATSSection
     log_level: Literal["debug", "info", "warning", "error", "critical"]

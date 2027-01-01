@@ -5,6 +5,9 @@ api:
   host: 127.0.0.1
   port: 8000
   trusted_proxies: null
+consumer:
+  host: 127.0.0.1
+  port: 8001
 database:
   enable: true
   type: sqlite

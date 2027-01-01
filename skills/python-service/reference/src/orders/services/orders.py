@@ -7,9 +7,10 @@ Private helpers receive an ACTIVE session and never commit; their inputs and out
 `services/`. Tests call the functions with an explicit session factory (the alias is just a type).
 """
 
+from typing import Literal
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from orders.dependencies.domain import SessionFactory
@@ -18,6 +19,7 @@ from orders.domain.orders import Ack, CreateOrderRequest, OrderCreatedEvent, Ord
 from orders.modules.database.models import OrderRow, OutboxRow
 
 OUTBOX_EVENT = "orders.created.v1"
+CREATED = "created"
 PROCESSED = "processed"
 
 
@@ -48,12 +50,11 @@ async def handle_order_created(
     """
     try:
         async with session_factory.begin() as session:
-            if not await _is_processed(UUID(event.order_id), session):
-                await _mark_processed(UUID(event.order_id), session)
+            await _transition_to_processed(UUID(event.order_id), session)
     except OrderNotFoundError as exc:
         await reject(exc.detail)
         return
-    await ack()
+    await ack()  # a fresh transition and a redelivery of an already processed order end the same way
 
 
 # ---- private: active session in, no commit out -----------------------------------------------
@@ -66,7 +67,7 @@ async def _insert_order(user_id: str, amount: int, session: AsyncSession) -> Ord
     row = OrderRow(user_id=user_id, amount=amount)
     session.add(row)
     await session.flush()  # the row gets its id here; nothing is committed yet
-    return OrderResponse(id=str(row.id), user_id=user_id, amount=amount, status="created")
+    return OrderResponse(id=str(row.id), user_id=user_id, amount=amount, status=CREATED)
 
 
 def _add_outbox(event: OrderCreatedEvent, session: AsyncSession) -> None:
@@ -74,13 +75,21 @@ def _add_outbox(event: OrderCreatedEvent, session: AsyncSession) -> None:
     session.add(OutboxRow(event_type=OUTBOX_EVENT, payload=event.model_dump_json(by_alias=True)))
 
 
-async def _is_processed(order_id: UUID, session: AsyncSession) -> bool:
-    status = await session.scalar(select(OrderRow.status).where(OrderRow.id == order_id))
-    return status == PROCESSED
+async def _transition_to_processed(order_id: UUID, session: AsyncSession) -> Literal["processed", "already processed"]:
+    """Flip `created -> processed` in ONE statement so concurrent deliveries cannot both observe `created`.
 
-
-async def _mark_processed(order_id: UUID, session: AsyncSession) -> None:
-    row = await session.get(OrderRow, order_id)
-    if row is None:
+    The `WHERE status = CREATED` predicate is the idempotency guard: a second delivery updates zero rows
+    and is reported as already processed. A plain `SELECT` followed by an `UPDATE` reads `created` twice
+    under concurrent delivery and repeats the effect; the row-level condition closes that race.
+    """
+    changed = await session.scalar(
+        update(OrderRow)
+        .where(OrderRow.id == order_id, OrderRow.status == CREATED)
+        .values(status=PROCESSED)
+        .returning(OrderRow.id)
+    )
+    if changed is not None:
+        return "processed"
+    if await session.get(OrderRow, order_id) is None:
         raise OrderNotFoundError(f"order {order_id} does not exist")
-    row.status = PROCESSED
+    return "already processed"

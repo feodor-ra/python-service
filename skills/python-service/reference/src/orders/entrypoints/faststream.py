@@ -23,4 +23,4 @@ def consume() -> None:
         msg = f"`consume` needs these integrations enabled: {', '.join(disabled)}"
         raise SystemExit(msg)
     application, _ = build_application(settings)
-    run(application, host=settings.api.host, port=settings.api.port, lifespan="on", log_config=None)
+    run(application, host=settings.consumer.host, port=settings.consumer.port, lifespan="on", log_config=None)

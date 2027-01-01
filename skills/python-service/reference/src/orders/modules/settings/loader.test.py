@@ -153,7 +153,8 @@ def test_old_driver_fields_are_rejected_after_deep_merge(configuration_dir: Path
 def test_full_local_file_works_without_development_defaults(configuration_dir: Path) -> None:
     (configuration_dir / "configuration.default.yaml").unlink()
     (configuration_dir / "configuration.yaml").write_text(
-        "api: {host: localhost, port: 8000}\ndatabase: {enable: true, type: sqlite, path: ':memory:'}\n"
+        "api: {host: localhost, port: 8000}\nconsumer: {host: localhost, port: 8001}\n"
+        "database: {enable: true, type: sqlite, path: ':memory:'}\n"
         "nats: {enable: false}\nlog_level: info\nreadiness_timeout: PT2S\n"
     )
     database = load_settings().database

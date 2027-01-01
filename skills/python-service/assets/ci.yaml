@@ -28,6 +28,7 @@ jobs:
           .venv/bin/python -c 'from importlib.util import find_spec; assert all(find_spec(name) is None for name in ("factories", "faker", "polyfactory"))'
           cat > configuration.yaml <<'YAML'
           api: {host: localhost, port: 8000}
+          consumer: {host: localhost, port: 8001}
           database: {enable: true, type: sqlite, path: orders.db}
           nats: {enable: false}
           log_level: info
