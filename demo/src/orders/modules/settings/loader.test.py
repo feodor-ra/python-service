@@ -5,33 +5,27 @@ from pathlib import Path
 
 import pytest
 
-from . import (
-    Disabled,
-    NATSSettings,
-    Settings,
-    SQLiteDatabaseSettings,
-    load_settings,
-)
+from . import Settings, load_settings
 
 
 def test_defaults_need_no_secrets_and_run_without_external_services(configuration_dir: Path) -> None:
     settings = load_settings()
-    assert isinstance(settings.database, SQLiteDatabaseSettings)
+    assert settings.database.enable and settings.database.type == "sqlite"
     assert settings.database.path == Path(":memory:")
-    assert isinstance(settings.nats, Disabled)
+    assert settings.nats.enable is False
     assert settings.readiness_timeout == timedelta(seconds=2)
 
 
 def test_one_flag_disables_a_section_even_if_other_fields_remain(configuration_dir: Path) -> None:
     (configuration_dir / "configuration.yaml").write_text("database:\n  enable: false\n")
-    assert isinstance(load_settings().database, Disabled)
+    assert load_settings().database.enable is False
 
 
 def test_nested_enable_flag_is_parsed_for_the_discriminator(
     configuration_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("ORDERS__DATABASE__ENABLE", "false")
-    assert isinstance(load_settings().database, Disabled)
+    assert load_settings().database.enable is False
 
 
 def test_init_values_override_env_yaml_and_dotenv(configuration_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -56,7 +50,7 @@ def test_env_overrides_a_nested_field(configuration_dir: Path, monkeypatch: pyte
 
 def test_local_file_enables_nats(configuration_dir: Path) -> None:
     (configuration_dir / "configuration.yaml").write_text("nats:\n  enable: true\n  url: nats://x\n")
-    assert isinstance(load_settings().nats, NATSSettings)
+    assert load_settings().nats.enable is True
 
 
 def test_incomplete_enabled_section_exits_with_message(configuration_dir: Path) -> None:
@@ -89,9 +83,9 @@ def test_enable_accepts_every_bool_spelling_from_env(configuration_dir: Path, mo
     for spelling in ("0", "off", "no", "false"):
         monkeypatch.setenv("ORDERS__NATS__ENABLE", spelling)
         monkeypatch.setenv("ORDERS__NATS__URL", "nats://x")
-        assert isinstance(load_settings().nats, Disabled), spelling
+        assert load_settings().nats.enable is False, spelling
     monkeypatch.setenv("ORDERS__NATS__ENABLE", "yes")
-    assert isinstance(load_settings().nats, NATSSettings)
+    assert load_settings().nats.enable is True
 
 
 def test_unparseable_enable_is_left_for_validation_to_reject(
@@ -103,7 +97,7 @@ def test_unparseable_enable_is_left_for_validation_to_reject(
     monkeypatch.setenv("ORDERS__NATS__ENABLE", "off")
     monkeypatch.setenv("ORDERS__NATS__URL", "nats://x")
     (configuration_dir / ".env").write_text("ORDERS__NATS__ENABLE=maybe\n")
-    assert isinstance(load_settings().nats, Disabled)
+    assert load_settings().nats.enable is False
     monkeypatch.delenv("ORDERS__NATS__ENABLE")
     monkeypatch.delenv("ORDERS__NATS__URL")
     with pytest.raises(SystemExit, match="invalid configuration"):
@@ -162,7 +156,8 @@ def test_full_local_file_works_without_development_defaults(configuration_dir: P
         "api: {host: localhost, port: 8000}\ndatabase: {enable: true, type: sqlite, path: ':memory:'}\n"
         "nats: {enable: false}\nlog_level: info\nreadiness_timeout: PT2S\n"
     )
-    assert isinstance(load_settings().database, SQLiteDatabaseSettings)
+    database = load_settings().database
+    assert database.enable and database.type == "sqlite"
 
 
 def test_dotenv_sits_between_env_and_deep_merged_yaml(configuration_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -172,7 +167,7 @@ def test_dotenv_sits_between_env_and_deep_merged_yaml(configuration_dir: Path, m
     )
     settings = load_settings()
     assert settings.log_level == "debug"
-    assert isinstance(settings.nats, NATSSettings)
+    assert settings.nats.enable is True
     assert settings.api.host == "127.0.0.1"
     assert settings.api.port == 8123
     monkeypatch.setenv("ORDERS__LOG_LEVEL", "error")

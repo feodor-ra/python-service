@@ -9,7 +9,6 @@ from uvicorn import run
 
 from orders.dependencies.settings import get_settings
 from orders.infra.faststream.application import build_application
-from orders.modules.settings import Disabled
 
 from .typer import app
 
@@ -18,9 +17,7 @@ from .typer import app
 def consume() -> None:
     settings = get_settings()
     disabled = [
-        name
-        for name, section in (("database", settings.database), ("nats", settings.nats))
-        if isinstance(section, Disabled)
+        name for name, section in (("database", settings.database), ("nats", settings.nats)) if not section.enable
     ]
     if disabled:
         msg = f"`consume` needs these integrations enabled: {', '.join(disabled)}"

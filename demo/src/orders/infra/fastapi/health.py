@@ -12,7 +12,7 @@ from sqlalchemy import text
 
 from orders.dependencies.domain import SessionFactory
 from orders.dependencies.settings import SettingsDependency
-from orders.domain.health import Probe, ProbeResult, run_probes
+from orders.domain.health import LivenessResult, Probe, ProbeResult, run_probes
 from orders.modules.database import AsyncSessionFactory
 
 
@@ -34,8 +34,8 @@ def build_health_router(*, database_enabled: bool) -> APIRouter:
     router = APIRouter()
 
     @router.get("/health/live", summary="Liveness")
-    async def live() -> dict[str, str]:
-        return {"status": "ok"}
+    async def live() -> LivenessResult:
+        return LivenessResult(status="ok")
 
     if database_enabled:
 

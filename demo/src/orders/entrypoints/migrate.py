@@ -12,7 +12,6 @@ from alembic.config import Config
 from typer import Option
 
 from orders.dependencies.settings import get_settings
-from orders.modules.settings import Disabled
 
 from .typer import app
 
@@ -27,7 +26,7 @@ def alembic_config() -> Config:
 def migrate(
     downgrade: Annotated[bool, Option("--downgrade", help="Roll back to base instead of upgrading.")] = False,
 ) -> None:
-    if isinstance(get_settings().database, Disabled):
+    if not get_settings().database.enable:
         msg = "`migrate` needs the database: set database.enable=true"
         raise SystemExit(msg)
     config = alembic_config()

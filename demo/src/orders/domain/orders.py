@@ -3,8 +3,7 @@
 from collections.abc import Awaitable, Callable
 from typing import Literal, Protocol
 
-from pydantic import BaseModel, ConfigDict
-from pydantic.alias_generators import to_camel
+from .models import RequestModel, ResponseModel
 
 # ---- consumer outcome: the service decides; the provider binds these to the current message ----
 
@@ -16,14 +15,6 @@ Nack = Callable[[], Awaitable[None]]
 
 type Reject = Callable[[str], Awaitable[None]]
 """Abandon the message: no further delivery of this delivery attempt; use for an unrecoverable input."""
-
-
-class RequestModel(BaseModel):
-    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True, extra="forbid")
-
-
-class ResponseModel(BaseModel):
-    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
 
 
 class CreateOrderRequest(RequestModel):

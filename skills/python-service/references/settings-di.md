@@ -21,20 +21,19 @@ SettingsDependency = Annotated[Settings, Depends(get_settings, scope="lifespan")
 ```
 
 ```python
-# dependencies/fastapi/database.py
+# dependencies/database.py
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from example.dependencies.settings import SettingsDependency
 from example.domain.errors.configuration import DatabaseDisabledError
 from example.modules.database import AsyncSessionFactory, open_session_factory
-from example.modules.settings import Disabled
 
 
 @asynccontextmanager
 async def provide_sessions(settings: SettingsDependency) -> AsyncIterator[AsyncSessionFactory]:
     database = settings.database
-    if isinstance(database, Disabled):
+    if not database.enable:
         raise DatabaseDisabledError("Для этого провайдера нужна база данных")
     async with open_session_factory(database) as factory:
         yield factory
@@ -56,7 +55,7 @@ from typing import Annotated
 from fastapi import Depends
 from faststream import Context
 
-from example.dependencies.fastapi.database import provide_sessions
+from example.dependencies.database import provide_sessions
 from example.modules.database import AsyncSessionFactory
 
 SessionFactory = Annotated[
@@ -83,6 +82,8 @@ SessionFactory = Annotated[
 Размещай модели по секциям: `api.py`, `database.py`, `nats.py` и т. п.; порядок элементов внутри файлов — в [архитектуре](architecture.md#порядок-элементов-в-python-файле). В `base.py` оставляй общие модели, в `settings.py` — корневой `Settings` и сборку источников. Все модели настроек, кроме корневой, наследуют `BaseSettingsModel(BaseModel)` с `extra="forbid"`: секции без флага включения — напрямую, включаемые — через `Integration[Enable]`. В CamelCase сохраняй аббревиатуры в верхнем регистре: `APISettings`, `NATSSettings`, `SQLiteDatabaseSettings`. Включённую модель называй `<Имя>Settings`, а объединение включённой и выключенной веток при необходимости выноси в отдельное имя, например `NATSSection`.
 
 `Disabled(Integration[Literal[False]])` — одна общая выключенная ветка; включённая модель параметризуется как `class NATSSettings[Enable: bool = Literal[True]](Integration[Enable])`. Значение `enable` остаётся обязательным. Строковый флаг из env или dotenv штатный источник передаёт без преобразования, а `Discriminator("enable")` требует реальный `bool`. Для этого в подклассах `EnvSettingsSource` и `DotEnvSettingsSource` приведи только листья `enable` через `TypeAdapter(bool).validate_python`, как в [эталонном загрузчике](../../../demo/src/orders/modules/settings/settings.py). Используй `Discriminator("enable")` без строковых меток и не объявляй `enable` повторно в наследниках: достаточно `enable: Enable` в `Integration` и значения `Literal` в параметре дженерика. Нераспознанное значение оставь в своём источнике: оно должно вызвать ошибку, если победит в каскаде, но не помешать валидному значению из более приоритетного источника. Проверь оба исхода, например `.env` с `enable=maybe` без env-переопределения и с `enable=off` в env.
+
+**Сужение по `enable`.** В точках входа, фабриках приложений, зависимостях и пробах проверяй сам флаг: `if not section.enable` для выключенной ветки и `if section.enable` для включённой. При отказе через `raise` или `return` код после проверки относится к включённой ветке, как в примере `provide_sessions` выше. `ty` сужает union по `Literal[False]` и `Literal[True]`: после проверки можно читать поля включённой модели (`settings.nats.url`) или передавать БД в функцию, ожидающую только включённые драйверы. Самого флага достаточно: импорт `Disabled`, `TypeGuard`, `cast` и подавление диагностики не требуются. Если сужение не сработало, проверь, что в типе секции сохранены литералы, а не общий `bool`. Имя `enable` одинаково в Python, YAML и дискриминаторе; в env это лист `<ПРЕФИКС>__<СЕКЦИЯ>__ENABLE`.
 
 Не нормализуй всю модель и не удаляй поля перед валидацией. Для БД внутри включённой ветки сохрани дискриминатор `type` с `Literal` по умолчанию для каждого драйвера. Проверяй отключение одним флагом, обе ветки драйвера и отказ на несовместимых полях.
 

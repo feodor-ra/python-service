@@ -3,6 +3,7 @@ resource: the lifespan dependency that owns the session factory is overridden wi
 lifespan-scoped generator yielding an in-memory SQLite factory."""
 
 from collections.abc import AsyncIterator, Callable
+from pathlib import Path
 
 import pytest
 from fastapi import FastAPI
@@ -64,6 +65,32 @@ def test_openapi_declares_errors_from_auto(session_factory: AsyncSessionFactory,
     with TestClient(_app(session_factory, settings)) as client:
         paths = client.get("/openapi.json").json()["paths"]
     assert {"201", "422"} <= set(paths["/v1/orders"]["post"]["responses"])
+
+
+def test_openapi_uses_the_installed_package_version(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, settings: Settings
+) -> None:
+    distribution = tmp_path / "orders-9.8.7.dist-info"
+    distribution.mkdir()
+    (distribution / "METADATA").write_text("Metadata-Version: 2.4\nName: orders\nVersion: 9.8.7\n")
+    monkeypatch.syspath_prepend(str(tmp_path))
+
+    app = _app(None, settings)
+    assert app.openapi()["info"]["version"] == "9.8.7"
+
+
+@pytest.mark.parametrize("name", ["LivenessResult", "ProbeResult", "OrderResponse", "CreateOrderRequest"])
+def test_openapi_closes_public_object_schemas(settings: Settings, name: str) -> None:
+    app = _app(None, settings)
+    schema = app.openapi()["components"]["schemas"]
+    assert name in schema
+    assert schema[name]["additionalProperties"] is False
+
+
+def test_create_order_rejects_a_string_amount(session_factory: AsyncSessionFactory, settings: Settings) -> None:
+    with TestClient(_app(session_factory, settings)) as client:
+        response = client.post("/v1/orders", json={"userId": "u", "amount": "1"})
+    assert response.status_code == 422
 
 
 def test_liveness_has_no_dependencies(session_factory: AsyncSessionFactory, settings: Settings) -> None:

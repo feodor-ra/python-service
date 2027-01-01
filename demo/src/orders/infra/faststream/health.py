@@ -8,7 +8,6 @@ it never pauses the subscriptions.
 """
 
 from http import HTTPStatus
-from json import dumps
 from typing import Annotated
 
 from faststream import Context
@@ -45,7 +44,7 @@ def health_routes() -> list[tuple[str, HttpHandler]]:
 
     @get()
     async def live() -> AsgiResponse:  # ruff: ignore[unused-async]  # ASGI handler contract
-        return _response(HTTPStatus.OK, {"status": "ok", "checks": []})
+        return _response(HTTPStatus.OK, ProbeResult(status="ok", checks=[]))
 
     @get()
     async def ready(
@@ -56,19 +55,19 @@ def health_routes() -> list[tuple[str, HttpHandler]]:
     ) -> AsgiResponse:
         if not is_ready:
             return _response(
-                HTTPStatus.SERVICE_UNAVAILABLE, {"status": "unavailable", "checks": [], "failed": ["lifecycle"]}
+                HTTPStatus.SERVICE_UNAVAILABLE, ProbeResult(status="unavailable", checks=[], failed=["lifecycle"])
             )
         if settings is None:
             return _response(
-                HTTPStatus.SERVICE_UNAVAILABLE, {"status": "unavailable", "checks": [], "failed": ["settings"]}
+                HTTPStatus.SERVICE_UNAVAILABLE, ProbeResult(status="unavailable", checks=[], failed=["settings"])
             )
         if broker is None:
             return _response(
-                HTTPStatus.SERVICE_UNAVAILABLE, {"status": "unavailable", "checks": [], "failed": ["broker"]}
+                HTTPStatus.SERVICE_UNAVAILABLE, ProbeResult(status="unavailable", checks=[], failed=["broker"])
             )
         if session_factory is None:
             return _response(
-                HTTPStatus.SERVICE_UNAVAILABLE, {"status": "unavailable", "checks": [], "failed": ["database"]}
+                HTTPStatus.SERVICE_UNAVAILABLE, ProbeResult(status="unavailable", checks=[], failed=["database"])
             )
         probes: dict[str, Probe] = {
             "broker": lambda: check_broker(broker),
@@ -81,4 +80,4 @@ def health_routes() -> list[tuple[str, HttpHandler]]:
 
 
 def _response(status: int, body: ProbeResult) -> AsgiResponse:
-    return AsgiResponse(dumps(body).encode(), status, JSON_HEADERS)
+    return AsgiResponse(body.model_dump_json().encode(), status, JSON_HEADERS)

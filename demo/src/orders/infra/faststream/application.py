@@ -17,14 +17,14 @@ from orders.dependencies.faststream import READY_CONTEXT_KEY, consumer_lifespan
 from orders.domain.errors.configuration import DatabaseDisabledError
 from orders.infra.faststream.health import health_routes
 from orders.infra.faststream.subscribers import register_subscribers
-from orders.modules.settings import Disabled, Settings
+from orders.modules.settings import Settings
 
 GRACEFUL_TIMEOUT_SECONDS = 10.0
 
 
 def build_application(settings: Settings, *, broker: NatsBroker | None = None) -> tuple[AsgiFastStream, NatsBroker]:
     """Return the ASGI application and its broker. Tests pass a broker to wrap in memory."""
-    if isinstance(settings.nats, Disabled):
+    if not settings.nats.enable:
         raise DatabaseDisabledError("Consumer требует NATS")
     actual = broker if broker is not None else NatsBroker(settings.nats.url, graceful_timeout=GRACEFUL_TIMEOUT_SECONDS)
     register_subscribers(actual)
