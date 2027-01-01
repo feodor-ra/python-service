@@ -7,10 +7,10 @@ An agent skill for building, extending, and reviewing layered Python services. I
 From the project where you want to use the skill, run:
 
 ```bash
-npx skills add git@github.com:feodor-ra/python-service.git --skill python-service
+npx skills add https://github.com/feodor-ra/python-service --skill python-service
 ```
 
-The repository is private, so your GitHub SSH credentials need read access. The [Skills CLI](https://github.com/vercel-labs/skills) handles agent selection and installation paths. Once installed, ask your agent to use `python-service` for a concrete task, for example: “Use `python-service` to add an HTTP endpoint to this service.”
+The [Skills CLI](https://github.com/vercel-labs/skills) handles agent selection and installation paths. Once installed, ask your agent to use `python-service` for a concrete task, for example: “Use `python-service` to add an HTTP endpoint to this service.”
 
 ## How the files fit together
 
