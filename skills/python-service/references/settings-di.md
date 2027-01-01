@@ -22,7 +22,7 @@ SettingsDependency = Annotated[Settings, Depends(get_settings, scope="lifespan")
 
 ```python
 # dependencies/database.py
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
 from example.dependencies.settings import SettingsDependency
@@ -31,7 +31,7 @@ from example.modules.database import AsyncSessionFactory, open_session_factory
 
 
 @asynccontextmanager
-async def provide_sessions(settings: SettingsDependency) -> AsyncIterator[AsyncSessionFactory]:
+async def provide_sessions(settings: SettingsDependency) -> AsyncGenerator[AsyncSessionFactory]:
     database = settings.database
     if not database.enable:
         raise DatabaseDisabledError("This provider requires a database")
@@ -39,7 +39,7 @@ async def provide_sessions(settings: SettingsDependency) -> AsyncIterator[AsyncS
         yield factory
 ```
 
-`provide_sessions` owns the session factory, not a session. For resources needed before any request, register the same callable at the root FastAPI app with `Depends(provide_sessions, scope="lifespan")`. Its dependencies also use `scope="lifespan"`. Use `T | None` for genuinely optional resources and check required aliases to guarantee `T` rather than hiding `None` with annotations. Liveness does not request optional resources.
+`provide_sessions` owns the session factory, not a session. For resources needed before any request, register the same callable at the root FastAPI app with `Depends(provide_sessions, scope="lifespan")`. Its dependencies also use `scope="lifespan"`. Annotate every `@asynccontextmanager` with `AsyncGenerator[Yielded]`, never `AsyncIterator`: FastAPI inspects the return annotation to decide whether to enter the dependency as a context manager, and `AsyncIterator` makes it fail at startup with `TypeError: '_AsyncGeneratorContextManager' object is not an async iterator` on the versions this standard locks. The runnable reference uses `AsyncGenerator` throughout; see [database dependencies](../reference/src/orders/dependencies/database.py). Use `T | None` for genuinely optional resources and check required aliases to guarantee `T` rather than hiding `None` with annotations. Liveness does not request optional resources.
 
 In FastStream, open resources in the lifespan from `dependencies/<provider>/`: call `get_settings()` once on entry and pass the result to factories. Publish app-local resources to its context before subscriptions start; remove them on exit and close them in reverse order with `async with` or `AsyncExitStack`. Keep the database open until active handlers stop. Settings-only CLI commands have no second read without a lifespan. Keep files and env stable across both startup reads; if a required component changes, recheck its invariant when opening the resource rather than running with incomplete configuration.
 
@@ -87,4 +87,4 @@ Use one disabled branch, `Disabled(Integration[Literal[False]])`, and parameteri
 
 Convert flags at the source, without normalizing whole models or stripping fields before validation. Within the enabled database branch, keep the `type` discriminator and a default `Literal` for each driver. Test disabling via one flag, both driver branches, and rejection of incompatible fields.
 
-Declare log levels with `Literal` (`debug`, `info`, `warning`, `error`, `critical`). Use `datetime.timedelta` for durations and omit units in field names, e.g. `readiness_timeout`. Use ISO 8601 in YAML (`PT2S`) and convert via `total_seconds()` only at APIs expecting a number.
+Declare log levels with `Literal` (`debug`, `info`, `warning`, `error`, `critical`). Keep `log_level` and `readiness_timeout` as root fields of `Settings`, not in their own sections: every long-running role reads them and a separate `log:`/`health:` block adds a section that no integration owns. Give each process that listens on HTTP its own host/port section (`api` for `serve`, `consumer` for `consume`, `outbox` for the outbox) with distinct default ports, so the roles run side by side on one host without env overrides. Use `datetime.timedelta` for durations and omit units in field names, e.g. `readiness_timeout`. Use ISO 8601 in YAML (`PT2S`) and convert via `total_seconds()` only at APIs expecting a number.

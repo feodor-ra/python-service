@@ -4,7 +4,7 @@
 
 Copy [pyproject.toml](../assets/pyproject.toml), [Justfile](../assets/Justfile), the [pre-commit config](../assets/pre-commit-config.yaml) as `.pre-commit-config.yaml`, and [CI](../assets/ci.yaml) as `.github/workflows/ci.yaml`. Replace the example package and CLI name `orders` in `[project]`, `[project.scripts]`, coverage, Import Linter, Docker, and CI. Keep only used runtime dependencies. Create `factories/__init__.py` even before the first factory: the development image copies that directory.
 
-Set explicit ranges for runtime, dev, test, and build-backend dependencies: `>=` the oldest supported version and `<` the first unsupported version, e.g. `aiosqlite>=0.22.1,<0.23.0`. Set `requires-python` to `>=3.14.0,<3.15.0`. Run `uv lock` and track `uv.lock`. Use `uv sync --locked` in CI and clean checkouts; a missing or stale lockfile is an error. For planned upgrades, select the latest compatible stable versions, update the lockfile, and rerun checks. Match local Python and `uv` versions in CI and Docker.
+Set explicit ranges for runtime, dev, test, and build-backend dependencies: `>=` the oldest supported version and `<` the first unsupported version, e.g. `aiosqlite>=0.22.1,<0.23.0`. Set `requires-python` to `>=3.14.0,<3.15.0`. Start a new service from the verified matrix below, which the runnable reference locks and this standard's tests run against; copy the ranges from [pyproject.toml](../assets/pyproject.toml) rather than resolving them yourself. Resolving a fresh matrix is a separate task: pick candidates with Context7, update `uv.lock`, and rerun `just lint test build` plus the wheel and container checks before accepting them. APIs moved between these lines (FastAPI lifespan dependencies, FastStream ACK internals, `ty` hook entry points), so a different choice costs time on library behaviour instead of the service. Run `uv lock` and track `uv.lock`. Use `uv sync --locked` in CI and clean checkouts; a missing or stale lockfile is an error. For planned upgrades, select the latest compatible stable versions, update the lockfile, and rerun checks. Match local Python and `uv` versions in CI and Docker.
 
 Use official Ruff and `ty` pre-commit repositories at the `rev` versions in `uv.lock`. Ruff hooks check without editing; the `ty` hook checks the entire locked project even on file deletion. Hooks start at the repository root, where Ruff and `ty` look for the project. For a nested service like the [reference](../reference/), keep active hooks at the repository root and use `cd <service directory> && …` in each `entry` so they see the same `pyproject.toml` and `.venv` as `just lint`. Ruff's `--config <path>` alone still resolves relative config paths from the current directory.
 
@@ -30,6 +30,19 @@ just sync
 uv run --locked pre-commit install
 just lint test build
 ```
+
+| Area | Verified range | Verified on |
+|---|---|---|
+| Web framework | `fastapi[standard]>=0.169.0,<0.170.0` | FastAPI 0.169.0 |
+| Messaging | `faststream[nats]>=0.7.9,<0.8.0` | FastStream 0.7.9 |
+| ORM and drivers | `sqlalchemy[asyncio]>=2.1.10,<2.2.0`, `asyncpg>=0.32.0,<0.33.0`, `aiosqlite>=0.22.1,<0.23.0` | SQLAlchemy 2.1 |
+| Settings | `pydantic>=2.14.4,<2.15.0`, `pydantic-settings>=2.16.4,<2.17.0`, `pyyaml>=6.0,<7.0.0` | pydantic 2.14 |
+| Typed HTTP errors | `fastapi-typed-errors>=1.0.1,<1.1.0` | 1.0.1 |
+| Migrations | `alembic>=1.18,<2.0.0` | Alembic 1.18 |
+| CLI and server | `typer>=0.30.1,<0.31.0`, `uvicorn>=0.58.0,<0.59.0` | Typer 0.30 |
+| Tooling | `ruff>=0.17.8,<0.18.0`, `ty>=1.5.0,<1.6.0`, `import-linter>=2.18,<3.0.0`, `pre-commit>=4.7.0,<4.8.0` | ruff 0.17, ty 1.5 |
+| Tests | `pytest>=9.2.0,<9.3.0`, `pytest-asyncio>=1.5.0,<1.6.0`, `pytest-cov>=7.1.0,<7.2.0`, `pytest-dotted>=0.1.0,<0.2.0`, `pytest-xdist>=3.7,<4.0.0`, `polyfactory>=3.5.1,<3.6.0`, `faker>=40.83.0,<40.84.0` | pytest 9.2 |
+| Build | `uv_build>=0.14.0,<0.15.0`, `uv` 0.14.0 | uv 0.14.0 |
 
 Ruff uses `ALL`, `preview`, 120 columns, and double quotes. The template separates global exceptions from test-only exceptions. For one framework signature, use a narrow inline exception with a reason, not a global exemption. `just lint` does not edit files. Import Linter checks direct imports against the [layer matrix](architecture.md). When changing a contract, check that it rejects a forbidden import, not just accepts the current tree. Alembic `env.py` and revisions have separate boundaries.
 
